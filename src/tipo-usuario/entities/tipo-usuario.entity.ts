@@ -1,5 +1,5 @@
 import { Usuario } from 'src/usuario/entities/usuario.entity';
-import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, Unique, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, OneToMany } from 'typeorm';
+import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, OneToMany } from 'typeorm';
 
 @Entity('tipo_usuario')
 export class TipoUsuario extends BaseEntity { 

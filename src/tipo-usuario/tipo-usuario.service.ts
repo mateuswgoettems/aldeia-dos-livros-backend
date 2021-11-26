@@ -1,15 +1,23 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
 import { CreateTipoUsuarioDto } from './dto/create-tipo-usuario.dto';
 import { UpdateTipoUsuarioDto } from './dto/update-tipo-usuario.dto';
+import { TipoUsuarioRepository } from './tipo-usuario.repository';
 
 @Injectable()
 export class TipoUsuarioService {
+
+  constructor(
+    @InjectRepository(TipoUsuarioRepository)
+    private tipousuarioRepository: TipoUsuarioRepository
+  ) { }
+
   create(createTipoUsuarioDto: CreateTipoUsuarioDto) {
-    return 'This action adds a new tipoUsuario';
+    return this.tipousuarioRepository.createTipoUsuario(createTipoUsuarioDto)
   }
 
   findAll() {
-    return `This action returns all tipoUsuario`;
+    return this.tipousuarioRepository.find()
   }
 
   findOne(id: number) {

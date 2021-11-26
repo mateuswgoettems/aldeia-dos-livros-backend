@@ -1,5 +1,7 @@
-import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, Unique, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne, JoinColumn } from 'typeorm';
-import { TipoUsuario } from '../../tipo-usuario/entities/tipo-usuario.entity'
+import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne } from 'typeorm';
+import { TipoUsuario } from '../../tipo-usuario/entities/tipo-usuario.entity';
+
+
 @Entity('usuarios')
 export class Usuario extends BaseEntity {
     @PrimaryGeneratedColumn('increment')
@@ -18,6 +20,20 @@ export class Usuario extends BaseEntity {
         nullable: false
     })
     matricula: string;
+
+    @Column({
+        nullable: false,
+        type: 'varchar',
+        length: 20
+    })
+    papel: string;
+
+    @Column({
+        type: 'boolean',
+        nullable: false,
+        default: true
+    })
+    ativo: boolean;
 
     @Column({
         type: 'varchar',
@@ -39,6 +55,26 @@ export class Usuario extends BaseEntity {
         nullable: false
     })
     senha: string;
+
+    @Column({
+        nullable: false,
+        type: 'varchar'
+    })
+    salt: string;
+
+    @Column({
+        nullable: true,
+        type: 'varchar',
+        length: 64
+    })
+    confirmationToken: string;
+
+    @Column({
+        nullable: true,
+        type: 'varchar',
+        length: 64
+    })
+    recoverToken: string;
 
     @Column({
         type: 'varchar',
