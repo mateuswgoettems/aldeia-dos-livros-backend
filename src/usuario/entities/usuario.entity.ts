@@ -1,0 +1,117 @@
+import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, Unique, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne, JoinColumn } from 'typeorm';
+import { TipoUsuario } from '../../tipo-usuario/entities/tipo-usuario.entity'
+@Entity('usuarios')
+export class Usuario extends BaseEntity {
+    @PrimaryGeneratedColumn('increment')
+    id: number;
+
+    @Column({
+        type: 'varchar',
+        length: 14,
+        nullable: false
+    })
+    cpf: string;
+
+    @Column({
+        type: 'varchar',
+        length: 10,
+        nullable: false
+    })
+    matricula: string;
+
+    @Column({
+        type: 'varchar',
+        length: 60,
+        nullable: false
+    })
+    nome_completo: string;
+
+    @Column({
+        type: 'varchar',
+        length: 20,
+        nullable: false
+    })
+    nome_usuario: string;
+
+    @Column({
+        type: 'varchar',
+        length: 20,
+        nullable: false
+    })
+    senha: string;
+
+    @Column({
+        type: 'varchar',
+        length: 30,
+        nullable: false
+    })
+    categoria_usuario: string;
+
+    @Column({
+        type: 'varchar',
+        length: 50,
+        nullable: false
+    })
+    cargo: string;
+
+    @Column({
+        type: 'varchar',
+        length: 20,
+        nullable: false
+    })
+    sexo: string;
+
+    @Column({
+        type: 'varchar',
+        length: 50,
+        nullable: false
+    })
+    logradouro: string;
+
+    @Column({
+        type: 'int',
+        nullable: false
+    })
+    numero: number;
+
+    @Column({
+        type: 'varchar',
+        length: 30,
+        nullable: false
+    })
+    bairro: string;
+
+    @Column({
+        type: 'varchar',
+        length: 2,
+        nullable: false
+    })
+    UF: string
+
+    @Column({
+        type: 'varchar',
+        length: 13,
+        nullable: false
+    })
+    telefone: string
+
+    @Column({
+        type: 'varchar',
+        length: 80,
+        nullable: false
+    })
+    email: string;
+
+    /* Chave Estrangeira */
+    @ManyToOne(type => TipoUsuario, tipoUsuario => tipoUsuario.id)
+    tipo_usuario: number;
+
+    @CreateDateColumn()
+    createdAt: Date;
+
+    @UpdateDateColumn()
+    updatedAt: Date;
+
+    @DeleteDateColumn()
+    deletedAt: Date;
+}

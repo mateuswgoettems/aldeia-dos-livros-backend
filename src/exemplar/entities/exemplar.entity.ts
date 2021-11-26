@@ -1,0 +1,27 @@
+import { Publicacao } from 'src/publicacao/entities/publicacao.entity';
+import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
+
+@Entity('exemplar')
+export class Exemplar extends BaseEntity{
+    @PrimaryGeneratedColumn('increment')
+    id: number;
+
+    @Column({
+        type: 'varchar',
+        length: 15,
+        nullable: false
+    })
+    status: string;
+
+    @OneToMany(type => Publicacao, publicacao => publicacao.id)
+    publicavao: number;
+    
+    @CreateDateColumn()
+    createdAt: Date;
+
+    @UpdateDateColumn()
+    updatedAt: Date;
+
+    @DeleteDateColumn()
+    deletedAt: Date;
+}
