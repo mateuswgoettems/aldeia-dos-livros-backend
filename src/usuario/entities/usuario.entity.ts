@@ -47,7 +47,7 @@ export class Usuario extends BaseEntity {
         length: 20,
         nullable: false
     })
-    nome_usuario: string;
+    usuario: string;
 
     @Column({
         type: 'varchar',
@@ -55,6 +55,13 @@ export class Usuario extends BaseEntity {
         nullable: false
     })
     senha: string;
+
+    @Column({
+        type: 'varchar',
+        length: 20,
+        nullable: false
+    })
+    confirmacao_senha: string;
 
     @Column({
         nullable: false,
@@ -88,11 +95,11 @@ export class Usuario extends BaseEntity {
         length: 50,
         nullable: false
     })
-    cargo: string;
+    profissao: string;
 
     @Column({
         type: 'varchar',
-        length: 20,
+        length: 2,
         nullable: false
     })
     sexo: string;

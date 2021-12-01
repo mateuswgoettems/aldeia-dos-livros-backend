@@ -5,14 +5,51 @@ export class Operador extends BaseEntity{
     @PrimaryGeneratedColumn('increment')
     id: number;
 
-    @Column({})
+    @Column({
+        length: 20, 
+        type: 'varchar'
+    })
     nome_usuario: string;
 
-    @Column({})
+    @Column({
+        length: 60,
+        type: 'varchar'
+    })
     nome_completo: string;
 
-    @Column({})
+    @Column({
+        type: 'varchar',
+        length: 20,
+        nullable: false
+    })
     senha: string;
+
+    @Column({
+        type: 'varchar',
+        length: 20,
+        nullable: false
+    })
+    confirmacao_senha: string;
+
+    @Column({
+        nullable: false,
+        type: 'varchar'
+    })
+    salt: string;
+
+    @Column({
+        nullable: true,
+        type: 'varchar',
+        length: 64
+    })
+    confirmationToken: string;
+
+    @Column({
+        nullable: true,
+        type: 'varchar',
+        length: 64
+    })
+    recoverToken: string;
 
     @CreateDateColumn()
     createdAt: Date;
