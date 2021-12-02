@@ -1,4 +1,4 @@
-import { IsEmpty, IsNegative, IsNumber, MaxLength } from "class-validator";
+import { IsEmpty, IsNegative, IsNumber, IsOptional, MaxLength } from "class-validator";
 
 export class CreateTipoUsuarioDto {
     @IsEmpty({
@@ -9,12 +9,14 @@ export class CreateTipoUsuarioDto {
     })
     descricao: string;
 
+    @IsOptional()
     @IsNumber()
     @IsNegative({
         message: 'Valor não pode ser negativo'
     })
     qtd_dias_emprestimo: number;
 
+    @IsOptional()
     @IsNumber()
     @IsNegative({
         message: 'Valor não pode ser negativo'

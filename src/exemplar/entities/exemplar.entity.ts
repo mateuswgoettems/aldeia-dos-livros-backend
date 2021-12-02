@@ -1,9 +1,11 @@
+import { Emprestimo } from 'src/emprestimo/entities/emprestimo.entity';
 import { Publicacao } from 'src/publicacao/entities/publicacao.entity';
 import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
 
 @Entity('exemplar')
 export class Exemplar extends BaseEntity{
     @PrimaryGeneratedColumn('increment')
+    @ManyToOne(type => Emprestimo, emprestimo => emprestimo.id)
     id: number;
 
     @Column({
@@ -14,7 +16,7 @@ export class Exemplar extends BaseEntity{
     status: string;
 
     @OneToMany(type => Publicacao, publicacao => publicacao.id)
-    publicavao: number;
+    publicacao: Publicacao;
     
     @CreateDateColumn()
     createdAt: Date;

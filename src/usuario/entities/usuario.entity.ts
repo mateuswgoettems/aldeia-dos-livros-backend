@@ -1,23 +1,26 @@
-import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne } from 'typeorm';
+import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne, OneToMany } from 'typeorm';
 import { TipoUsuario } from '../../tipo-usuario/entities/tipo-usuario.entity';
 
 
 @Entity('usuarios')
 export class Usuario extends BaseEntity {
     @PrimaryGeneratedColumn('increment')
+    // @OneToMany()
     id: number;
 
     @Column({
         type: 'varchar',
         length: 14,
-        nullable: false
+        nullable: false,
+        unique: true
     })
     cpf: string;
 
     @Column({
         type: 'varchar',
         length: 10,
-        nullable: false
+        nullable: false,
+        unique: true
     })
     matricula: string;
 
@@ -45,20 +48,21 @@ export class Usuario extends BaseEntity {
     @Column({
         type: 'varchar',
         length: 20,
-        nullable: false
+        nullable: false,
+        unique: true
     })
     usuario: string;
 
     @Column({
         type: 'varchar',
-        length: 20,
+        length: 64,
         nullable: false
     })
     senha: string;
 
     @Column({
         type: 'varchar',
-        length: 20,
+        length: 64,
         nullable: false
     })
     confirmacao_senha: string;
@@ -82,13 +86,6 @@ export class Usuario extends BaseEntity {
         length: 64
     })
     recoverToken: string;
-
-    @Column({
-        type: 'varchar',
-        length: 30,
-        nullable: false
-    })
-    categoria_usuario: string;
 
     @Column({
         type: 'varchar',
@@ -141,13 +138,14 @@ export class Usuario extends BaseEntity {
     @Column({
         type: 'varchar',
         length: 80,
-        nullable: false
+        nullable: false,
+        unique: true
     })
     email: string;
 
     /* Chave Estrangeira */
     @ManyToOne(type => TipoUsuario, tipoUsuario => tipoUsuario.id)
-    tipo_usuario: number;
+    tipo_usuario: TipoUsuario;
 
     @CreateDateColumn()
     createdAt: Date;

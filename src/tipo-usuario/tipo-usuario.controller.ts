@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/commo
 import { TipoUsuarioService } from './tipo-usuario.service';
 import { CreateTipoUsuarioDto } from './dto/create-tipo-usuario.dto';
 import { UpdateTipoUsuarioDto } from './dto/update-tipo-usuario.dto';
+import { TipoUsuario } from './entities/tipo-usuario.entity';
 
 @Controller('tipo-usuario')
 export class TipoUsuarioController {
@@ -28,7 +29,7 @@ export class TipoUsuarioController {
   }
 
   @Delete(':id')
-  remove(@Param('id') id: string) {
+  remove(@Param('id') id: TipoUsuario) {
     return this.tipoUsuarioService.remove(+id);
   }
 }

@@ -6,7 +6,6 @@ import { UsuarioModule } from './usuario/usuario.module';
 import { TipoPublicacaoModule } from './tipo-publicacao/tipo-publicacao.module';
 import { PublicacaoModule } from './publicacao/publicacao.module';
 import { AutorModule } from './autor/autor.module';
-import { PublicacaoAutorModule } from './publicacao-autor/publicacao-autor.module';
 import { ExemplarModule } from './exemplar/exemplar.module';
 import { OperadorModule } from './operador/operador.module';
 import { EmprestimoModule } from './emprestimo/emprestimo.module';
@@ -21,7 +20,6 @@ import { typeOrmPgConfig } from 'configs/typeorm.config';
 		TipoPublicacaoModule,
 		PublicacaoModule,
 		AutorModule,
-		PublicacaoAutorModule,
 		ExemplarModule,
 		OperadorModule,
 		EmprestimoModule,

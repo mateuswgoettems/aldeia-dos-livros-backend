@@ -8,13 +8,11 @@ export class TipoUsuarioRepository extends Repository<TipoUsuario>{
     async createTipoUsuario(
         createTipoUsuario: CreateTipoUsuarioDto
     ): Promise<TipoUsuario> {
-        const { descricao, qtd_dias_emprestimo, qtd_publicacoes } = createTipoUsuario;
+        const { descricao } = createTipoUsuario;
 
         const tipoUsuario = this.create();
 
         tipoUsuario.descricao = descricao;
-        tipoUsuario.qtd_dias_emprestimo = qtd_dias_emprestimo;
-        tipoUsuario.qtd_publicacoes = qtd_publicacoes;
 
         try{
             await tipoUsuario.save();

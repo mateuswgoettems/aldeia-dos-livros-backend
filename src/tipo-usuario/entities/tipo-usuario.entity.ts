@@ -16,13 +16,13 @@ export class TipoUsuario extends BaseEntity {
 
     @Column({
         type: 'int',
-        nullable: false
+        default: 0
     })
     qtd_dias_emprestimo: number;
 
     @Column({
         type: 'int',
-        nullable: false
+        default: 0
     })
     qtd_publicacoes: number;
 

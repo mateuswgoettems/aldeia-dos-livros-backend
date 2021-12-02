@@ -32,6 +32,47 @@ export class CreateUsuarioDto {
 	email: string;
 
 	@IsNotEmpty({
+		message: 'Informe um cpf',
+	})
+
+	@MaxLength(14, {
+		message: 'o cpf deve ter no maximo 14 caracteres',
+	})
+	@ApiProperty({
+		description: 'cpf usuario',
+		default: 'String',
+		type: String
+	})
+	cpf: string;
+
+	@IsNotEmpty({
+		message: 'Informe um numero de matricula',
+	})
+
+	@MaxLength(10, {
+		message: 'a matricula deve ter no maximo 10 caracteres',
+	})
+	@ApiProperty({
+		description: 'matricula do usuario',
+		default: 'String',
+		type: String
+	})
+	matricula: string;
+
+	@IsNotEmpty({
+		message: 'Informe o papel do usuario',
+	})
+	@MaxLength(20, {
+		message: 'o papel do usuario deve ter no maximo 20 caracteres',
+	})
+	@ApiProperty({
+		description: 'papel do usuario',
+		default: 'String',
+		type: String
+	})
+	papel: string;
+
+	@IsNotEmpty({
 		message: 'Informe o nome completo do usuário',
 	})
 	@MaxLength(60, {

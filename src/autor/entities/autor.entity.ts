@@ -1,8 +1,10 @@
-import { BaseEntity, Column, Entity, CreateDateColumn, UpdateDateColumn, DeleteDateColumn, PrimaryGeneratedColumn, ManyToOne } from 'typeorm';
+import { Publicacao } from 'src/publicacao/entities/publicacao.entity';
+import { BaseEntity, Column, Entity, CreateDateColumn, UpdateDateColumn, DeleteDateColumn, PrimaryGeneratedColumn, ManyToOne, ManyToMany } from 'typeorm';
 
 @Entity('autor')
 export class Autor extends BaseEntity{
     @PrimaryGeneratedColumn('increment')
+    @ManyToMany(() => Publicacao)
     id: number;
 
     @Column({
