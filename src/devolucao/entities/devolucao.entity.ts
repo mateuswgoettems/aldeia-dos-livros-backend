@@ -20,10 +20,10 @@ export class Devolucao extends BaseEntity{
     hora_devolucao: string;
 
     @ManyToOne(type => Emprestimo, emprestimo => emprestimo.id)
-    emprestimo: number;
+    emprestimo: Emprestimo;
 
     @ManyToOne(type => Operador, operador => operador.id)
-    operador: number;
+    operador: Operador;
 
     @CreateDateColumn()
     createdAt: Date;

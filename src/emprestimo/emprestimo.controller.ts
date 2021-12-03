@@ -1,14 +1,16 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ValidationPipe } from '@nestjs/common';
 import { EmprestimoService } from './emprestimo.service';
 import { CreateEmprestimoDto } from './dto/create-emprestimo.dto';
 import { UpdateEmprestimoDto } from './dto/update-emprestimo.dto';
+import { ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Emprestimo')
 @Controller('emprestimo')
 export class EmprestimoController {
   constructor(private readonly emprestimoService: EmprestimoService) {}
 
   @Post()
-  create(@Body() createEmprestimoDto: CreateEmprestimoDto) {
+  create(@Body(ValidationPipe) createEmprestimoDto: CreateEmprestimoDto) {
     return this.emprestimoService.create(createEmprestimoDto);
   }
 

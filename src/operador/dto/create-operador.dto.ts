@@ -1,4 +1,4 @@
-import { IsNumber, MaxLength, IsInt, IsEmpty, IsString, IsOptional, Matches, MinLength, IsNotEmpty } from 'class-validator';
+import { IsNumber, MaxLength, IsInt, IsEmpty, IsString, IsOptional, Matches, MinLength, IsNotEmpty, IsEmail } from 'class-validator';
 import { ApiProperty } from "@nestjs/swagger";
 
 export class CreateOperadorDto {
@@ -18,6 +18,24 @@ export class CreateOperadorDto {
         default: 'String'
     })
     nome_usuario: string;
+
+    @IsEmail({
+
+    }, {
+        message: 'Precisa ser um endereço de email'
+    })
+    @MaxLength(80, {
+        message: 'Nome de Usuario com no maximo 80 caracteres'
+    })
+    @IsNotEmpty({
+        message: 'Não pode estar vazio'
+    })
+    @ApiProperty({
+        type: String,
+        required: true,
+        default: 'String'
+    })
+    email: string;
 
     @ApiProperty({
         type: String,
@@ -47,27 +65,5 @@ export class CreateOperadorDto {
         default: 'String'
     })
     confirmacao_senha: string;
-
-    @ApiProperty({
-        type: String,
-        required: true,
-        default: 'String'
-    })
-    salt: string;
-
-    @ApiProperty({
-        type: String,
-        required: true,
-        default: 'String'
-    })
-    confirmationToken: string;
-
-    @ApiProperty({
-        type: String,
-        required: true,
-        default: 'String'
-    })
-    recoverToken: string;
-
 
 }

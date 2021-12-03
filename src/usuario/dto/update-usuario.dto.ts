@@ -78,6 +78,24 @@ export class UpdateUsuarioDto extends PartialType(CreateUsuarioDto) {
     @MaxLength(20, {
         message: 'A senha deve ter no máximo 20 caracteres'
     })
+	senha: string;
+
+	@IsOptional()
+	@IsNotEmpty({
+		message: 'Informe uma senha',
+	})
+	@MinLength(6, {
+		message: 'A senha deve ter no mínimo 6 caracteres',
+	})
+	@Matches(/((?=.*\d)|(?=.*\W+))(?![.\n])(?=.*[A-Z])(?=.*[a-z]).*$/, {
+		message:
+			'A senha deve conter pelo menos uma letra maiúscula, uma letra minúscula, um número ou um símbulo',
+	})
+    @MaxLength(20, {
+        message: 'A senha deve ter no máximo 20 caracteres'
+    })
+	confirmacao_senha: string;
+
 
     @IsOptional()
     @IsNotEmpty({

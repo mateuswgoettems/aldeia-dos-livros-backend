@@ -3,7 +3,9 @@ import { TipoUsuarioService } from './tipo-usuario.service';
 import { CreateTipoUsuarioDto } from './dto/create-tipo-usuario.dto';
 import { UpdateTipoUsuarioDto } from './dto/update-tipo-usuario.dto';
 import { TipoUsuario } from './entities/tipo-usuario.entity';
+import { ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Tipo de Usuário')
 @Controller('tipo-usuario')
 export class TipoUsuarioController {
   constructor(private readonly tipoUsuarioService: TipoUsuarioService) {}

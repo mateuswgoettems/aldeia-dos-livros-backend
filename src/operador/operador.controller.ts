@@ -1,14 +1,16 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ValidationPipe } from '@nestjs/common';
 import { OperadorService } from './operador.service';
 import { CreateOperadorDto } from './dto/create-operador.dto';
 import { UpdateOperadorDto } from './dto/update-operador.dto';
+import { ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Operador')
 @Controller('operador')
 export class OperadorController {
   constructor(private readonly operadorService: OperadorService) {}
 
   @Post()
-  create(@Body() createOperadorDto: CreateOperadorDto) {
+  create(@Body(ValidationPipe) createOperadorDto: CreateOperadorDto) {
     return this.operadorService.create(createOperadorDto);
   }
 

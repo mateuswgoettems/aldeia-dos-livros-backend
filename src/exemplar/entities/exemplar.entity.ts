@@ -5,7 +5,7 @@ import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, C
 @Entity('exemplar')
 export class Exemplar extends BaseEntity{
     @PrimaryGeneratedColumn('increment')
-    @ManyToOne(type => Emprestimo, emprestimo => emprestimo.id)
+    @OneToMany(type => Emprestimo, emprestimo => emprestimo.id)
     id: number;
 
     @Column({
@@ -15,7 +15,7 @@ export class Exemplar extends BaseEntity{
     })
     status: string;
 
-    @OneToMany(type => Publicacao, publicacao => publicacao.id)
+    @ManyToOne(type => Publicacao, publicacao => publicacao.id)
     publicacao: Publicacao;
     
     @CreateDateColumn()

@@ -2,7 +2,9 @@ import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/commo
 import { PublicacaoService } from './publicacao.service';
 import { CreatePublicacaoDto } from './dto/create-publicacao.dto';
 import { UpdatePublicacaoDto } from './dto/update-publicacao.dto';
+import { ApiTags } from '@nestjs/swagger';
 
+@ApiTags('Publicação')
 @Controller('publicacao')
 export class PublicacaoController {
   constructor(private readonly publicacaoService: PublicacaoService) {}

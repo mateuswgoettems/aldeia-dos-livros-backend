@@ -10,9 +10,7 @@ export class TipoUsuarioService {
 
   constructor(
     @InjectRepository(TipoUsuarioRepository)
-    private tipousuarioRepository: TipoUsuarioRepository,
-    @InjectRepository(UsuarioRepository)
-    private usuarioRepository: UsuarioRepository
+    private tipousuarioRepository: TipoUsuarioRepository
   ) { }
 
   create(createTipoUsuarioDto: CreateTipoUsuarioDto) {

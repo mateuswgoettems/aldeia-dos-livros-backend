@@ -21,13 +21,13 @@ export class Emprestimo extends BaseEntity{
     data_prevista_devolucao: Date;
 
     @ManyToOne(type => Operador, operador => operador.id)
-    operador: number;
+    operador: Operador;
 
     @ManyToOne(type => Exemplar, exemplar => exemplar.id)
-    exemplar: number;
+    exemplar: Exemplar;
 
     @ManyToOne(type => Usuario, usuario => usuario.id)
-    usuario: number;
+    usuario: Usuario;
 
     @CreateDateColumn()
     createdAt: Date;

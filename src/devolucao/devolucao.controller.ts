@@ -1,14 +1,16 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ValidationPipe } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { DevolucaoService } from './devolucao.service';
 import { CreateDevolucaoDto } from './dto/create-devolucao.dto';
 import { UpdateDevolucaoDto } from './dto/update-devolucao.dto';
 
+@ApiTags('Devolução')
 @Controller('devolucao')
 export class DevolucaoController {
   constructor(private readonly devolucaoService: DevolucaoService) {}
 
   @Post()
-  create(@Body() createDevolucaoDto: CreateDevolucaoDto) {
+  create(@Body(ValidationPipe) createDevolucaoDto: CreateDevolucaoDto) {
     return this.devolucaoService.create(createDevolucaoDto);
   }
 

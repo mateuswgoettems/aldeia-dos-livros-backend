@@ -8,6 +8,7 @@ import {
 	IsNumber,
 	IsString,
 	IsInt,
+	IsObject,
 } from 'class-validator';
 import { TipoUsuario } from 'src/tipo-usuario/entities/tipo-usuario.entity';
 
@@ -213,8 +214,7 @@ export class CreateUsuarioDto {
 	})
     telefone: string;
 
-	@IsNumber()
-	@IsInt()
+	@IsObject()
     @ApiProperty({
 		type: TipoUsuario,
 		nullable: false,

@@ -1,9 +1,17 @@
-import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne, JoinColumn, OneToMany } from 'typeorm';
+import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, ManyToOne, JoinColumn, OneToMany, Unique } from 'typeorm';
 
+@Unique(['email'])
 @Entity('operador')
 export class Operador extends BaseEntity{
     @PrimaryGeneratedColumn('increment')
     id: number;
+
+    @Column({
+        type: 'varchar',
+        length: 80,
+        nullable: false
+    })
+    email: string;
 
     @Column({
         length: 20, 
@@ -19,14 +27,14 @@ export class Operador extends BaseEntity{
 
     @Column({
         type: 'varchar',
-        length: 20,
+        length: 64,
         nullable: false
     })
     senha: string;
 
     @Column({
         type: 'varchar',
-        length: 20,
+        length: 64,
         nullable: false
     })
     confirmacao_senha: string;
