@@ -10,7 +10,7 @@ export class UsuarioRepository extends Repository<Usuario>{
     async createUsuario(
         createUsuario: CreateUsuarioDto
     ): Promise<Usuario> {
-        const { email, cpf, matricula, papel, nome_completo, usuario, senha, confirmacao_senha, profissao, sexo, logradouro, numero, bairro, UF, telefone, tipo_usuario } = createUsuario;
+        const { email, cpf, matricula, nome_completo, usuario, senha, confirmacao_senha, profissao, sexo, logradouro, numero, bairro, UF, telefone, tipo_usuario } = createUsuario;
 
         const user = this.create();
 
@@ -19,7 +19,6 @@ export class UsuarioRepository extends Repository<Usuario>{
         user.matricula = matricula
         user.nome_completo = nome_completo;
         user.usuario = usuario;
-        user.papel = papel
         user.confirmacao_senha = confirmacao_senha;
         user.profissao = profissao;
         user.sexo = sexo;

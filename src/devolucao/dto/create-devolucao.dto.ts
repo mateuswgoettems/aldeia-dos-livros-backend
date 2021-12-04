@@ -10,7 +10,6 @@ export class CreateDevolucaoDto {
     })
     @ApiProperty({
         type: Date,
-        default: 'Date',
         required: true
     })
     data_devolucao: Date;

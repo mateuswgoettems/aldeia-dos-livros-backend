@@ -1,26 +1,50 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DevolucaoRepository } from './devolucao.repository';
 import { CreateDevolucaoDto } from './dto/create-devolucao.dto';
 import { UpdateDevolucaoDto } from './dto/update-devolucao.dto';
 
 @Injectable()
 export class DevolucaoService {
+
+  constructor(
+    @InjectRepository(DevolucaoRepository)
+    private devolucaoRepository: DevolucaoRepository
+  ) { }
+
   create(createDevolucaoDto: CreateDevolucaoDto) {
-    return 'This action adds a new devolucao';
+    return this.devolucaoRepository.createDevolucao(createDevolucaoDto)
   }
 
-  findAll() {
-    return `This action returns all devolucao`;
+  async findAll() {
+    const devolucao = await this.devolucaoRepository.find()
+
+    if (devolucao.length === 0) throw new NotFoundException('Não foi encontrado nenhuma devolucao')
+
+    return devolucao;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} devolucao`;
+  async findOne(id: number) {
+    const devolucao = await this.devolucaoRepository.findOne(id)
+
+    if (!devolucao) throw new NotFoundException('Não foi encontrado nenhuma devolucao com esse Id')
+
+    return devolucao;
   }
 
-  update(id: number, updateDevolucaoDto: UpdateDevolucaoDto) {
-    return `This action updates a #${id} devolucao`;
+  async update(id: number, updateDevolucaoDto: UpdateDevolucaoDto) {
+    const result = await this.devolucaoRepository.update({ id }, updateDevolucaoDto)
+    if (result.affected > 0) {
+      return this.findOne(id)
+    } else {
+      throw new NotFoundException('Não foi encontrado nenhuma devolucao com esse Id')
+    }
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} devolucao`;
+  async remove(id: number) {
+    const result = await this.devolucaoRepository.delete({ id: id })
+    if(result.affected === 0){
+      throw new NotFoundException('Não foi encontrado nenhuma devolucao com esse Id')
+    }
   }
 }

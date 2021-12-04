@@ -61,19 +61,6 @@ export class CreateUsuarioDto {
 	matricula: string;
 
 	@IsNotEmpty({
-		message: 'Informe o papel do usuario',
-	})
-	@MaxLength(20, {
-		message: 'o papel do usuario deve ter no maximo 20 caracteres',
-	})
-	@ApiProperty({
-		description: 'papel do usuario',
-		default: 'String',
-		type: String
-	})
-	papel: string;
-
-	@IsNotEmpty({
 		message: 'Informe o nome completo do usuário',
 	})
 	@MaxLength(60, {

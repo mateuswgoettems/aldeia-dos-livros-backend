@@ -25,13 +25,6 @@ export class Usuario extends BaseEntity {
     matricula: string;
 
     @Column({
-        nullable: false,
-        type: 'varchar',
-        length: 20
-    })
-    papel: string;
-
-    @Column({
         type: 'boolean',
         nullable: false,
         default: true
@@ -144,7 +137,7 @@ export class Usuario extends BaseEntity {
     email: string;
 
     /* Chave Estrangeira */
-    @ManyToOne(type => TipoUsuario, tipoUsuario => tipoUsuario.id)
+    @ManyToOne(type => TipoUsuario, tipoUsuario => tipoUsuario.id, { onDelete: 'CASCADE' })
     tipo_usuario: TipoUsuario;
 
     @CreateDateColumn()

@@ -20,6 +20,7 @@ export class DevolucaoRepository extends Repository<Devolucao>{
             await devolucao.save();
             return devolucao;
         }catch(error){
+            console.log(error)
             throw new InternalServerErrorException('Não foi possivel gravar a devolução no banco de dados')
         }
     }

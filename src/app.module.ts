@@ -12,6 +12,7 @@ import { EmprestimoModule } from './emprestimo/emprestimo.module';
 import { DevolucaoModule } from './devolucao/devolucao.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { typeOrmPgConfig } from 'configs/typeorm.config';
+import { ApiModule } from './api/api.module';
 
 @Module({
 	imports: [
@@ -25,6 +26,7 @@ import { typeOrmPgConfig } from 'configs/typeorm.config';
 		EmprestimoModule,
 		DevolucaoModule,
 		TypeOrmModule.forRoot(typeOrmPgConfig),
+		ApiModule,
 	],
 	controllers: [AppController],
 	providers: [AppService],

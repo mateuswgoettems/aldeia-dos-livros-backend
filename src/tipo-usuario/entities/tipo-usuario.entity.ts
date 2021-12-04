@@ -2,9 +2,9 @@ import { Usuario } from 'src/usuario/entities/usuario.entity';
 import { BaseEntity, Column, PrimaryGeneratedColumn, Entity, UpdateDateColumn, CreateDateColumn, DeleteDateColumn, OneToMany } from 'typeorm';
 
 @Entity('tipo_usuario')
-export class TipoUsuario extends BaseEntity { 
+export class TipoUsuario extends BaseEntity {
     @PrimaryGeneratedColumn('increment')
-    @OneToMany(type=> Usuario, usuario => usuario.tipo_usuario)
+    @OneToMany(type => Usuario, usuario => usuario.tipo_usuario)
     id: number;
 
     @Column({
