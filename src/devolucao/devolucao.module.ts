@@ -5,10 +5,8 @@ import { DevolucaoRepository } from './devolucao.repository';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([DevolucaoRepository])
-  ],
+  imports: [TypeOrmModule.forFeature([DevolucaoRepository])],
   controllers: [DevolucaoController],
-  providers: [DevolucaoService]
+  providers: [DevolucaoService],
 })
 export class DevolucaoModule {}

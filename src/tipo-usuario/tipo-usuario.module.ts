@@ -5,12 +5,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TipoUsuarioRepository } from './tipo-usuario.repository';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([
-      TipoUsuarioRepository
-    ])
-  ],
+  imports: [TypeOrmModule.forFeature([TipoUsuarioRepository])],
   controllers: [TipoUsuarioController],
-  providers: [TipoUsuarioService]
+  providers: [TipoUsuarioService],
 })
 export class TipoUsuarioModule {}

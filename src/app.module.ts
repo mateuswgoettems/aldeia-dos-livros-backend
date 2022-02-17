@@ -11,24 +11,43 @@ import { OperadorModule } from './operador/operador.module';
 import { EmprestimoModule } from './emprestimo/emprestimo.module';
 import { DevolucaoModule } from './devolucao/devolucao.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { typeOrmPgConfig } from 'configs/typeorm.config';
 import { ApiModule } from './api/api.module';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+
+const ENV = process.env.NODE_ENV;
 
 @Module({
-	imports: [
-		TipoUsuarioModule,
-		UsuarioModule,
-		TipoPublicacaoModule,
-		PublicacaoModule,
-		AutorModule,
-		ExemplarModule,
-		OperadorModule,
-		EmprestimoModule,
-		DevolucaoModule,
-		TypeOrmModule.forRoot(typeOrmPgConfig),
-		ApiModule,
-	],
-	controllers: [AppController],
-	providers: [AppService],
+  imports: [
+    ConfigModule.forRoot({
+      envFilePath: !ENV ? `.env` : `.env.${ENV}`,
+      isGlobal: true,
+    }),
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (configService: ConfigService) => ({
+        type: 'postgres',
+        host: configService.get<string>('DB_HOST'),
+        port: configService.get<number>('DB_PORT'),
+        username: configService.get<string>('DB_USER'),
+        password: configService.get<string>('DB_PASSWD'),
+        database: configService.get<string>('DATABASE'),
+        entities: [__dirname + '/../**/*.entity.{js,ts}'],
+        synchronize: true,
+      }),
+      inject: [ConfigService],
+    }),
+    TipoUsuarioModule,
+    UsuarioModule,
+    TipoPublicacaoModule,
+    PublicacaoModule,
+    AutorModule,
+    ExemplarModule,
+    OperadorModule,
+    EmprestimoModule,
+    DevolucaoModule,
+    ApiModule,
+  ],
+  controllers: [AppController],
+  providers: [AppService],
 })
-export class AppModule { }
+export class AppModule {}

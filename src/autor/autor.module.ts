@@ -7,6 +7,6 @@ import { AutorRepository } from './autor.repository';
 @Module({
   imports: [TypeOrmModule.forFeature([AutorRepository])],
   controllers: [AutorController],
-  providers: [AutorService]
+  providers: [AutorService],
 })
 export class AutorModule {}

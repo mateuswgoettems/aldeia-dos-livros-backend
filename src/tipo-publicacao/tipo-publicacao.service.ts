@@ -6,46 +6,57 @@ import { TipoPublicacaoRepository } from './tipo-publicacao.repository';
 
 @Injectable()
 export class TipoPublicacaoService {
+  constructor(
+    @InjectRepository(TipoPublicacaoRepository)
+    private tipoPublicacaoRepository: TipoPublicacaoRepository,
+  ) {}
 
-	constructor(
-		@InjectRepository(TipoPublicacaoRepository)
-		private tipoPublicacaoRepository: TipoPublicacaoRepository
-	) { }
+  create(createTipoPublicacaoDto: CreateTipoPublicacaoDto) {
+    return this.tipoPublicacaoRepository.createTipoPublicacao(
+      createTipoPublicacaoDto,
+    );
+  }
 
-	create(createTipoPublicacaoDto: CreateTipoPublicacaoDto) {
-		return this.tipoPublicacaoRepository.createTipoPublicacao(createTipoPublicacaoDto);
-	}
+  async findAll() {
+    const user = this.tipoPublicacaoRepository.find();
 
-	async findAll() {
-		const user = this.tipoPublicacaoRepository.find();
+    if (!user)
+      throw new NotFoundException(
+        'Não existe nenhum tipo de publicação cadastrada',
+      );
 
-		if (!user) throw new NotFoundException('Não existe nenhum tipo de publicação cadastrada');
+    return user;
+  }
 
-		return user;
-	}
+  async findOne(id: number) {
+    const tipoPublicacao = await this.tipoPublicacaoRepository.findOne(id);
 
-	async findOne(id: number) {
-		const tipoPublicacao = await this.tipoPublicacaoRepository.findOne(id)
+    if (!tipoPublicacao)
+      throw new NotFoundException('tipo de publicacao não encontrado');
 
-		if (!tipoPublicacao) throw new NotFoundException('tipo de publicacao não encontrado');
+    return tipoPublicacao;
+  }
 
-		return tipoPublicacao;
-	}
+  async update(id: number, updateTipoPublicacaoDto: UpdateTipoPublicacaoDto) {
+    const result = await this.tipoPublicacaoRepository.update(
+      { id },
+      updateTipoPublicacaoDto,
+    );
+    if (result.affected > 0) {
+      return this.findOne(id);
+    } else {
+      throw new NotFoundException(
+        'Não foi encontrado um tipo de publicação com esse ID',
+      );
+    }
+  }
 
-	async update(id: number, updateTipoPublicacaoDto: UpdateTipoPublicacaoDto) {
-		const result = await this.tipoPublicacaoRepository.update({ id }, updateTipoPublicacaoDto);
-		if (result.affected > 0) {
-			return this.findOne(id);
-
-		} else {
-			throw new NotFoundException('Não foi encontrado um tipo de publicação com esse ID');
-		}
-	}
-
-	async remove(id: number) {
-		const result = await this.tipoPublicacaoRepository.delete({ id: id });
-		if (result.affected === 0){
-			throw new NotFoundException('Não foi encontrado um tipo de publicação com esse ID')
-		}
-	}
+  async remove(id: number) {
+    const result = await this.tipoPublicacaoRepository.delete({ id: id });
+    if (result.affected === 0) {
+      throw new NotFoundException(
+        'Não foi encontrado um tipo de publicação com esse ID',
+      );
+    }
+  }
 }

@@ -1,4 +1,12 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+} from '@nestjs/common';
 import { PublicacaoService } from './publicacao.service';
 import { CreatePublicacaoDto } from './dto/create-publicacao.dto';
 import { UpdatePublicacaoDto } from './dto/update-publicacao.dto';
@@ -25,7 +33,10 @@ export class PublicacaoController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updatePublicacaoDto: UpdatePublicacaoDto) {
+  update(
+    @Param('id') id: string,
+    @Body() updatePublicacaoDto: UpdatePublicacaoDto,
+  ) {
     return this.publicacaoService.update(+id, updatePublicacaoDto);
   }
 

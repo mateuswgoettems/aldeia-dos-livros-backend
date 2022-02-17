@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ValidationPipe,
+} from '@nestjs/common';
 import { EmprestimoService } from './emprestimo.service';
 import { CreateEmprestimoDto } from './dto/create-emprestimo.dto';
 import { UpdateEmprestimoDto } from './dto/update-emprestimo.dto';
@@ -25,7 +34,10 @@ export class EmprestimoController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateEmprestimoDto: UpdateEmprestimoDto) {
+  update(
+    @Param('id') id: string,
+    @Body() updateEmprestimoDto: UpdateEmprestimoDto,
+  ) {
     return this.emprestimoService.update(+id, updateEmprestimoDto);
   }
 

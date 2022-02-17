@@ -7,6 +7,6 @@ import { ExemplarRepository } from './exemplar.repository';
 @Module({
   imports: [TypeOrmModule.forFeature([ExemplarRepository])],
   controllers: [ExemplarController],
-  providers: [ExemplarService]
+  providers: [ExemplarService],
 })
-export class ExemplarModule { }
+export class ExemplarModule {}

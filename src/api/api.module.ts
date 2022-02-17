@@ -4,6 +4,6 @@ import { ApiController } from './api.controller';
 
 @Module({
   controllers: [ApiController],
-  providers: [ApiService]
+  providers: [ApiService],
 })
 export class ApiModule {}

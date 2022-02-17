@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ValidationPipe,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { DevolucaoService } from './devolucao.service';
 import { CreateDevolucaoDto } from './dto/create-devolucao.dto';
@@ -25,7 +34,10 @@ export class DevolucaoController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDevolucaoDto: UpdateDevolucaoDto) {
+  update(
+    @Param('id') id: string,
+    @Body() updateDevolucaoDto: UpdateDevolucaoDto,
+  ) {
     return this.devolucaoService.update(+id, updateDevolucaoDto);
   }
 

@@ -7,6 +7,6 @@ import { EmprestimoRepository } from './emprestimo.repository';
 @Module({
   imports: [TypeOrmModule.forFeature([EmprestimoRepository])],
   controllers: [EmprestimoController],
-  providers: [EmprestimoService]
+  providers: [EmprestimoService],
 })
 export class EmprestimoModule {}

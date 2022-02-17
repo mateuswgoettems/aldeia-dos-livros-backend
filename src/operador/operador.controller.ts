@@ -1,4 +1,13 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ValidationPipe } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  ValidationPipe,
+} from '@nestjs/common';
 import { OperadorService } from './operador.service';
 import { CreateOperadorDto } from './dto/create-operador.dto';
 import { UpdateOperadorDto } from './dto/update-operador.dto';
@@ -25,7 +34,10 @@ export class OperadorController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateOperadorDto: UpdateOperadorDto) {
+  update(
+    @Param('id') id: string,
+    @Body() updateOperadorDto: UpdateOperadorDto,
+  ) {
     return this.operadorService.update(+id, updateOperadorDto);
   }
 

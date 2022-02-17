@@ -7,6 +7,6 @@ import { OperadorRepository } from './operador.repository';
 @Module({
   imports: [TypeOrmModule.forFeature([OperadorRepository])],
   controllers: [OperadorController],
-  providers: [OperadorService]
+  providers: [OperadorService],
 })
 export class OperadorModule {}
