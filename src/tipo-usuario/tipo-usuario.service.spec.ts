@@ -1,7 +1,6 @@
 // import { Test, TestingModule } from '@nestjs/testing';
 import { createMemDB } from '../utils/testing/createMemDB';
 import { Connection } from 'typeorm';
-import { CreateTipoUsuarioDto } from './dto/create-tipo-usuario.dto';
 import { TipoUsuario } from './entities/tipo-usuario.entity';
 import { TipoUsuarioRepository } from './tipo-usuario.repository';
 import { TipoUsuarioService } from './tipo-usuario.service';
@@ -12,12 +11,25 @@ describe('TipoUsuarioService', () => {
   let tipoUsuarioService: TipoUsuarioService;
   let tipoUsuarioRepository: TipoUsuarioRepository;
 
+  const tipoUsuarioComum = new TipoUsuario();
+  tipoUsuarioComum.id = 1;
+  tipoUsuarioComum.descricao = 'usuario';
+
+  const tipoUsuarioPremium = new TipoUsuario();
+  tipoUsuarioPremium.id = 2;
+  tipoUsuarioPremium.descricao = 'premium';
+
+  const tipoUsuarioAdmin = new TipoUsuario();
+  tipoUsuarioAdmin.id = 3;
+  tipoUsuarioAdmin.descricao = 'admin';
+
   beforeAll(async () => {
     db = await createMemDB([TipoUsuario, Usuario]);
     tipoUsuarioRepository = await db.getCustomRepository(TipoUsuarioRepository);
     tipoUsuarioService = new TipoUsuarioService(tipoUsuarioRepository);
   });
-  afterAll(async () => db.close());
+
+  afterAll(async () => await db.close());
 
   it('deve ser definido', () => {
     expect(tipoUsuarioService).toBeDefined();
@@ -25,48 +37,42 @@ describe('TipoUsuarioService', () => {
   });
 
   it('Deve criar um novo tipo de usuario comum na base de dados', async () => {
-    const tipoUsuario = new CreateTipoUsuarioDto();
-
-    tipoUsuario.descricao = 'usuario';
-
-    const newTipoUsuario = await tipoUsuarioService.create(tipoUsuario);
+    const newTipoUsuario = await tipoUsuarioRepository.createTipoUsuario(
+      tipoUsuarioComum,
+    );
     expect(newTipoUsuario.id).toBeDefined();
 
     const newTipoUsuarioInDB = await tipoUsuarioRepository.findOne(
       newTipoUsuario.id,
     );
-    expect(newTipoUsuarioInDB.descricao).toBe(tipoUsuario.descricao);
+    expect(newTipoUsuarioInDB.descricao).toBe(tipoUsuarioComum.descricao);
     expect(newTipoUsuarioInDB.qtd_dias_emprestimo).toEqual(7);
   });
 
   it('Deve criar um novo tipo de usuario premium na base de dados', async () => {
-    const tipoUsuario = new CreateTipoUsuarioDto();
-
-    tipoUsuario.descricao = 'premium';
-
-    const newTipoUsuario = await tipoUsuarioService.create(tipoUsuario);
+    const newTipoUsuario = await tipoUsuarioRepository.createTipoUsuario(
+      tipoUsuarioPremium,
+    );
     expect(newTipoUsuario.id).toBeDefined();
 
     const newTipoUsuarioInDB = await tipoUsuarioRepository.findOne(
       newTipoUsuario.id,
     );
-    expect(newTipoUsuarioInDB.descricao).toBe(tipoUsuario.descricao);
+    expect(newTipoUsuarioInDB.descricao).toBe(tipoUsuarioPremium.descricao);
     expect(newTipoUsuarioInDB.qtd_dias_emprestimo).toEqual(14);
   });
 
   it('Deve criar um novo tipo de usuario admin na base de dados', async () => {
-    const tipoUsuario2 = new CreateTipoUsuarioDto();
-
-    tipoUsuario2.descricao = 'admin';
-
-    const newTipoUsuario2 = await tipoUsuarioService.create(tipoUsuario2);
-    expect(newTipoUsuario2.id).toBeDefined();
-
-    const newTipoUsuarioInDB2 = await tipoUsuarioRepository.findOne(
-      newTipoUsuario2.id,
+    const newTipoUsuario = await tipoUsuarioRepository.createTipoUsuario(
+      tipoUsuarioAdmin,
     );
-    expect(newTipoUsuarioInDB2.descricao).toBe(tipoUsuario2.descricao);
-    expect(newTipoUsuarioInDB2.qtd_dias_emprestimo).toEqual(30);
+    expect(newTipoUsuario.id).toBeDefined();
+
+    const newTipoUsuarioInDB = await tipoUsuarioRepository.findOne(
+      newTipoUsuario.id,
+    );
+    expect(newTipoUsuarioInDB.descricao).toBe(tipoUsuarioAdmin.descricao);
+    expect(newTipoUsuarioInDB.qtd_dias_emprestimo).toEqual(30);
   });
 
   it('deve retornar todos os tipos de usuario do banco de dados', async () => {

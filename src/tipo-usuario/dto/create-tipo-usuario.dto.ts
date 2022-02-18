@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmpty,
   IsNumber,
@@ -28,21 +28,7 @@ export class CreateTipoUsuarioDto {
   @IsPositive({
     message: 'Valor precisa ser positivo',
   })
-  @ApiProperty({
-    description: 'Quantidade de Dias Emprestimo',
-    default: 0,
-    type: Number,
-    title: 'Quantidade Dias Emprestimo',
-    required: false,
-  })
-  qtd_dias_emprestimo: number;
-
-  @IsOptional()
-  @IsNumber()
-  @IsPositive({
-    message: 'Valor precisa ser positivo',
-  })
-  @ApiProperty({
+  @ApiPropertyOptional({
     description:
       'Quantidade de Publicações Max que o usuário pode obter ao mesmo tempo',
     default: 0,
@@ -50,5 +36,5 @@ export class CreateTipoUsuarioDto {
     title: 'Quantidade de Publicações',
     required: false,
   })
-  qtd_publicacoes: number;
+  qtd_publicacoes?: number;
 }

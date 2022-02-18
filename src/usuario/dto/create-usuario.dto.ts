@@ -1,4 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { Optional } from '@nestjs/common';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsEmail,
   IsNotEmpty,
@@ -146,10 +147,11 @@ export class CreateUsuarioDto {
   sexo: string;
 
   @IsString()
+  @Optional()
   @MaxLength(50, {
     message: 'Logradouro com no maximo 50 caracteres',
   })
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Logradouro',
     type: String,
     default: 'String',
@@ -158,17 +160,19 @@ export class CreateUsuarioDto {
 
   @IsNumber()
   @IsInt()
-  @ApiProperty({
+  @Optional()
+  @ApiPropertyOptional({
     description: 'Numero da Casa, prédio',
     type: Number,
   })
   numero: number;
 
   @IsString()
+  @Optional()
   @MaxLength(30, {
     message: 'Bairro com no maximo 30 caracteres',
   })
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Bairro',
     nullable: false,
     type: String,
@@ -192,7 +196,7 @@ export class CreateUsuarioDto {
   @MaxLength(13, {
     message: 'Telefone com no max 13 caracteres',
   })
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: Number,
     nullable: false,
     description: 'Telefone',

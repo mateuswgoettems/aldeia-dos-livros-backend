@@ -2,6 +2,7 @@ import { EntityRepository, Repository } from 'typeorm';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { Usuario } from './entities/usuario.entity';
 import {
+  BadRequestException,
   ConflictException,
   InternalServerErrorException,
 } from '@nestjs/common';
@@ -60,7 +61,6 @@ export class UsuarioRepository extends Repository<Usuario> {
       delete user.confirmacao_senha;
       return user;
     } catch (errorCode) {
-      console.log(errorCode);
       if (
         errorCode.code.toString() == '23505' &&
         errorCode.detail.includes('cpf')
@@ -70,7 +70,7 @@ export class UsuarioRepository extends Repository<Usuario> {
         errorCode.code.toString() == '23505' &&
         errorCode.detail.includes('email')
       ) {
-        throw new ConflictException('Email ja está em uso');
+        throw new ConflictException('Email já está em uso');
       } else if (
         errorCode.code.toString() == '23505' &&
         errorCode.detail.includes('matricula')
@@ -81,6 +81,13 @@ export class UsuarioRepository extends Repository<Usuario> {
         errorCode.detail.includes('usuario')
       ) {
         throw new ConflictException('usuario ja está em uso');
+      } else if (
+        errorCode.code.toString() === '23503' &&
+        errorCode.detail.includes('tipo_usuario')
+      ) {
+        throw new BadRequestException(
+          'Não existe esse tipo de usuário no banco de dados',
+        );
       } else {
         throw new InternalServerErrorException(
           `Erro ao salvar o tipo de usuario no banco de dados`,
