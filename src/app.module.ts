@@ -33,6 +33,7 @@ const ENV = process.env.NODE_ENV;
         database: configService.get<string>('DATABASE'),
         entities: [__dirname + '/../**/*.entity.{js,ts}'],
         synchronize: true,
+        dropSchema: ENV === 'test' || ENV === 'development' ? true : false,
       }),
       inject: [ConfigService],
     }),

@@ -109,4 +109,33 @@ describe('TipoUsuarioService', () => {
     expect(umTipoUsuario.descricao).not.toEqual('usuario');
     expect(umTipoUsuario.descricao).not.toEqual('premium');
   });
+
+  it('deve realizar o update de um tipo de usuario no banco de dados', async () => {
+    const tipoUsuarioComum = await tipoUsuarioRepository.findOne(1);
+    const tipoUsuarioPremium = await tipoUsuarioRepository.findOne(2);
+    const tipoUsuarioAdmin = await tipoUsuarioRepository.findOne(3);
+
+    await tipoUsuarioRepository.update({ id: 1 }, { qtd_dias_emprestimo: 8 });
+    const newTipoUsuarioComum = await tipoUsuarioRepository.findOne(1);
+
+    await tipoUsuarioRepository.update({ id: 2 }, { qtd_dias_emprestimo: 15 });
+    const newTipoUsuarioPremium = await tipoUsuarioRepository.findOne(2);
+
+    await tipoUsuarioRepository.update({ id: 3 }, { qtd_dias_emprestimo: 31 });
+    const newTipoUsuarioAdmin = await tipoUsuarioRepository.findOne(3);
+
+    expect(tipoUsuarioComum).not.toEqual(newTipoUsuarioComum);
+    expect(tipoUsuarioPremium).not.toEqual(newTipoUsuarioPremium);
+    expect(tipoUsuarioAdmin).not.toEqual(newTipoUsuarioAdmin);
+  });
+
+  it('deve realizar o delete de um tipo de usuario no banco de dados', async () => {
+    const tipoUsuarioComum = await tipoUsuarioRepository.delete(1);
+    const tipoUsuarioPremium = await tipoUsuarioRepository.delete(2);
+    const tipoUsuarioAdmin = await tipoUsuarioRepository.delete(3);
+
+    expect(tipoUsuarioComum.affected).toEqual(1);
+    expect(tipoUsuarioPremium.affected).toEqual(1);
+    expect(tipoUsuarioAdmin.affected).toEqual(1);
+  });
 });

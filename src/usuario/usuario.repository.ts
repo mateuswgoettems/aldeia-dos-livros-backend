@@ -61,36 +61,33 @@ export class UsuarioRepository extends Repository<Usuario> {
       delete user.confirmacao_senha;
       return user;
     } catch (errorCode) {
-      if (
-        errorCode.code.toString() == '23505' &&
-        errorCode.detail.includes('cpf')
-      ) {
+      if (errorCode.code == '23505' && errorCode.detail.includes('cpf')) {
         throw new ConflictException('CPF já esta em Uso');
       } else if (
-        errorCode.code.toString() == '23505' &&
+        errorCode.code == '23505' &&
         errorCode.detail.includes('email')
       ) {
         throw new ConflictException('Email já está em uso');
       } else if (
-        errorCode.code.toString() == '23505' &&
+        errorCode.code == '23505' &&
         errorCode.detail.includes('matricula')
       ) {
         throw new ConflictException('Matricula ja está em uso');
       } else if (
-        errorCode.code.toString() == '23505' &&
+        errorCode.code == '23505' &&
         errorCode.detail.includes('usuario')
       ) {
         throw new ConflictException('usuario ja está em uso');
       } else if (
-        errorCode.code.toString() === '23503' &&
-        errorCode.detail.includes('tipo_usuario')
+        errorCode.code == '23503' &&
+        errorCode.detail.includes('tipoUsuarioId')
       ) {
         throw new BadRequestException(
           'Não existe esse tipo de usuário no banco de dados',
         );
       } else {
         throw new InternalServerErrorException(
-          `Erro ao salvar o tipo de usuario no banco de dados`,
+          `Erro ao salvar o tipo de usuario no banco de dados, erro: ${errorCode}`,
         );
       }
     }

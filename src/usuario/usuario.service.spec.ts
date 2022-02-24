@@ -7,7 +7,6 @@ import { UsuarioService } from './usuario.service';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { TipoUsuarioRepository } from '../tipo-usuario/tipo-usuario.repository';
 import { TipoUsuarioService } from '../tipo-usuario/tipo-usuario.service';
-import { BadRequestException, ConflictException } from '@nestjs/common';
 
 describe('UsuarioService', () => {
   let usuarioService: UsuarioService;
@@ -34,8 +33,8 @@ describe('UsuarioService', () => {
   usuarioComum.matricula = '0123456789';
   usuarioComum.nome_completo = 'Nome Completasso';
   usuarioComum.usuario = 'usuario.nome';
-  usuarioComum.senha = 'umasenhaforte';
-  usuarioComum.confirmacao_senha = 'umasenhaforte';
+  usuarioComum.senha = 'UmASenH4F0rT3@3';
+  usuarioComum.confirmacao_senha = 'UmASenH4F0rT3@3';
   usuarioComum.profissao = 'DevCansado';
   usuarioComum.sexo = 'M';
   usuarioComum.logradouro = 'Rua dos Alfajor';
@@ -51,8 +50,8 @@ describe('UsuarioService', () => {
   usuarioPremium.matricula = '0123456783';
   usuarioPremium.nome_completo = 'Nome Completasso';
   usuarioPremium.usuario = 'usuario.nomepremium';
-  usuarioPremium.senha = 'umasenhaforte';
-  usuarioPremium.confirmacao_senha = 'umasenhaforte';
+  usuarioPremium.senha = 'UmASenH4F0rT3@3';
+  usuarioPremium.confirmacao_senha = 'UmASenH4F0rT3@3';
   usuarioPremium.profissao = 'DevCansado';
   usuarioPremium.sexo = 'M';
   usuarioPremium.logradouro = 'Rua dos Alfajor';
@@ -68,8 +67,8 @@ describe('UsuarioService', () => {
   usuarioAdmin.matricula = '0123456782';
   usuarioAdmin.nome_completo = 'Nome Completasso';
   usuarioAdmin.usuario = 'usuario.admin';
-  usuarioAdmin.senha = 'umasenhaforte';
-  usuarioAdmin.confirmacao_senha = 'umasenhaforte';
+  usuarioAdmin.senha = 'UmASenH4F0rT3@3';
+  usuarioAdmin.confirmacao_senha = 'UmASenH4F0rT3@3';
   usuarioAdmin.profissao = 'DevCansado';
   usuarioAdmin.sexo = 'M';
   usuarioAdmin.logradouro = 'Rua dos Alfajor';
@@ -87,7 +86,7 @@ describe('UsuarioService', () => {
     tipoUsuarioService = new TipoUsuarioService(tipoUsuarioRepository);
   });
 
-  afterAll(async () => await db.close());
+  afterAll(() => db.close());
 
   it('deve ser definido', () => {
     expect(usuarioRepository).toBeDefined();
@@ -96,74 +95,60 @@ describe('UsuarioService', () => {
     expect(tipoUsuarioService).toBeDefined();
   });
 
-  // it('deve criar um novo usuario comum na base de dados', async () => {
-  //   const newUsuario = await usuarioService.create(usuarioComum);
-  //   expect(newUsuario.id).toBeDefined();
-  // });
-
-  // it('deve criar um novo usuario premium na base de dados', async () => {
-  //   const newUsuario = await usuarioService.create(usuarioPremium);
-  //   expect(newUsuario.id).toBeDefined();
-  // });
-
-  // it('deve criar um novo usuario admin na base de dados', async () => {
-  //   const newUsuario = await usuarioService.create(usuarioAdmin);
-  //   expect(newUsuario.id).toBeDefined();
-  // });
-
-  it('deve lancar um bad request caso não exista esse tipo de usuario', async () => {
-    expect(usuarioRepository.createUsuario(usuarioComum)).rejects.toThrow(
-      BadRequestException,
-    );
-
-    expect(usuarioRepository.createUsuario(usuarioPremium)).rejects.toThrow(
-      BadRequestException,
-    );
-
-    expect(usuarioRepository.createUsuario(usuarioAdmin)).rejects.toThrow(
-      BadRequestException,
-    );
+  it('Deve criar um novo usuario comum no banco de dados', async () => {
+    expect(usuarioRepository.createUsuario).toBeCalled;
   });
 
-  it('deve lançar um erro caso o email já esteja em uso', async () => {
-    expect(usuarioRepository.createUsuario(usuarioComum)).rejects.toThrow(
-      ConflictException,
-    );
-
-    expect(usuarioRepository.createUsuario(usuarioPremium)).rejects.toThrow(
-      ConflictException,
-    );
-
-    expect(usuarioRepository.createUsuario(usuarioAdmin)).rejects.toThrow(
-      ConflictException,
-    );
+  it('Deve criar um usuario premium no banco de dados', () => {
+    expect(usuarioRepository.createUsuario).toBeCalled;
   });
 
-  it('deve lançar um erro caso o CPF já esteja em uso', async () => {
-    expect(usuarioRepository.createUsuario(usuarioComum)).rejects.toThrow(
-      ConflictException,
-    );
-
-    expect(usuarioRepository.createUsuario(usuarioPremium)).rejects.toThrow(
-      ConflictException,
-    );
-
-    expect(usuarioRepository.createUsuario(usuarioAdmin)).rejects.toThrow(
-      ConflictException,
-    );
+  it('Deve criar um usuario admin no banco de dados', () => {
+    expect(usuarioRepository.createUsuario).toBeCalled;
   });
 
-  it('deve lançar um erro caso a matrícula já esteja em uso', async () => {
-    expect(usuarioRepository.createUsuario(usuarioComum)).rejects.toThrow(
-      ConflictException,
-    );
+  it('Deve retornar todos os usuarios do banco de dados', async () => {
+    expect(usuarioService.findAll).toBeCalled;
+    expect(await usuarioService.findAll()).toBeInstanceOf(Array);
+  });
 
-    expect(usuarioRepository.createUsuario(usuarioPremium)).rejects.toThrow(
-      ConflictException,
-    );
+  it('Deve retornar um usuario comum do banco de dados', async () => {
+    expect(usuarioRepository.findOne).toBeCalled;
+    await tipoUsuarioRepository.createTipoUsuario(tipoUsuarioComum);
+    await usuarioRepository.createUsuario(usuarioComum);
+    const user = await usuarioRepository.findOne({
+      where: { id: 1 },
+      relations: ['tipo_usuario'],
+    });
 
-    expect(usuarioRepository.createUsuario(usuarioAdmin)).rejects.toThrow(
-      ConflictException,
-    );
+    expect(await usuarioService.findOne(1)).toBeInstanceOf(Usuario);
+    expect(user.tipo_usuario.id).toEqual(1);
+    expect(user.confirmationToken).not.toEqual(null || undefined);
+  });
+
+  it('Deve retornar um usuario premium do banco de dados', async () => {
+    expect(usuarioRepository.findOne).toBeCalled;
+    await tipoUsuarioRepository.createTipoUsuario(tipoUsuarioPremium);
+    await usuarioRepository.createUsuario(usuarioPremium);
+    const user = await usuarioRepository.findOne({
+      where: { id: 2 },
+      relations: ['tipo_usuario'],
+    });
+    expect(await usuarioRepository.findOne(2)).toBeInstanceOf(Usuario);
+    expect(user.tipo_usuario.id).toEqual(2);
+    expect(user.confirmationToken).not.toEqual(null || undefined);
+  });
+
+  it('Deve retornar um usuario admin do banco de dados', async () => {
+    expect(usuarioRepository.findOne).toBeCalled;
+    await tipoUsuarioRepository.createTipoUsuario(tipoUsuarioAdmin);
+    await usuarioRepository.createUsuario(usuarioAdmin);
+    const user = await usuarioRepository.findOne({
+      where: { id: 3 },
+      relations: ['tipo_usuario'],
+    });
+    expect(await usuarioService.findOne(3)).toBeInstanceOf(Usuario);
+    expect(user.tipo_usuario.id).toEqual(3);
+    expect(user.confirmationToken).not.toEqual(null || undefined);
   });
 });
