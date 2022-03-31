@@ -151,4 +151,30 @@ describe('UsuarioService', () => {
     expect(user.tipo_usuario.id).toEqual(3);
     expect(user.confirmationToken).not.toEqual(null || undefined);
   });
+
+  it('Deve realizar o update de um usuario no banco de dados', async () => {
+    const usuarioComumInDB = await usuarioRepository.findOne(1);
+
+    const updatedUsuario = await usuarioRepository.update(
+      { id: 1 },
+      { profissao: 'DevBemCansado' },
+    );
+    const newUsuarioComumInDB = await usuarioRepository.findOne(1);
+
+    expect(updatedUsuario.affected).toBeGreaterThanOrEqual(1);
+    expect(usuarioComumInDB).not.toEqual(newUsuarioComumInDB);
+  });
+
+  it('Deve deletar os usuarios do banco de dados', async () => {
+    const usuarioComumInDB = await usuarioRepository.delete(1);
+    const usuarioPremiumInDB = await usuarioRepository.delete(2);
+    const usuarioAdminInDB = await usuarioRepository.delete(3);
+
+    expect(usuarioComumInDB.affected).not.toEqual(0);
+    expect(usuarioComumInDB.affected).toEqual(1);
+    expect(usuarioPremiumInDB.affected).not.toEqual(0);
+    expect(usuarioPremiumInDB.affected).toEqual(1);
+    expect(usuarioAdminInDB.affected).not.toEqual(0);
+    expect(usuarioAdminInDB.affected).toEqual(1);
+  });
 });
