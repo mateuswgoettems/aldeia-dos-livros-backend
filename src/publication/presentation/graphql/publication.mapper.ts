@@ -30,6 +30,7 @@ export function toPublicationObject(
     isbn: entity.isbn ?? undefined,
     publisher: entity.publisher ?? undefined,
     edition: entity.edition ?? undefined,
+    coverUrl: entity.coverUrl ?? undefined,
     publicationTypeId: entity.publicationTypeId,
     publicationType: entity.publicationType
       ? toPublicationTypeObject(entity.publicationType)
