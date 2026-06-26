@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import { gqlRequest } from './helpers/graphql.helper';
-import { cleanDatabase, seedOperator, prismaTest } from './helpers/prisma-test.helper';
+import {
+  cleanDatabase,
+  seedOperator,
+  prismaTest,
+} from './helpers/prisma-test.helper';
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
@@ -13,7 +17,9 @@ describe('Auth (e2e)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
   });
 
@@ -65,10 +71,7 @@ describe('Auth (e2e)', () => {
   });
 
   it('should reject access to protected query without token', async () => {
-    const res = await gqlRequest(
-      app.getHttpServer(),
-      `query { users { id } }`,
-    );
+    const res = await gqlRequest(app.getHttpServer(), `query { users { id } }`);
 
     expect(res.body.errors).toBeDefined();
     expect(res.body.errors[0].message).toMatch(/Unauthorized/i);

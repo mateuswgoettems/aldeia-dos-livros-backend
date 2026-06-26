@@ -27,7 +27,9 @@ describe('AuthorService', () => {
   });
 
   it('findAll returns list of authors', async () => {
-    mockPrisma.author.findMany.mockResolvedValue([{ id: 1, name: 'J.K. Rowling' }]);
+    mockPrisma.author.findMany.mockResolvedValue([
+      { id: 1, name: 'J.K. Rowling' },
+    ]);
     const result = await service.findAll();
     expect(result).toHaveLength(1);
   });

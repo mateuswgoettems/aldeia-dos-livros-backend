@@ -43,7 +43,9 @@ export class OperatorService {
     const salt = await bcrypt.genSalt();
     const passwordHash = await bcrypt.hash(password, salt);
 
-    return this.prisma.operator.create({ data: { ...data, passwordHash, salt } });
+    return this.prisma.operator.create({
+      data: { ...data, passwordHash, salt },
+    });
   }
 
   async update(id: number, input: UpdateOperatorInput) {

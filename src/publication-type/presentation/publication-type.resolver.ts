@@ -1,10 +1,4 @@
-import {
-  Args,
-  Int,
-  Mutation,
-  Query,
-  Resolver,
-} from '@nestjs/graphql';
+import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { PublicationTypeService } from '../application/publication-type.service';
 import { PublicationTypeObject } from './graphql/publication-type.type';
