@@ -7,20 +7,23 @@ export class RedisService
   extends Redis
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor(private readonly config: ConfigService) {
+  // NOTE: `config` is intentionally NOT stored as a field — ioredis already
+  // exposes a public `config` member and a subclass property would shadow it.
+  constructor(config: ConfigService) {
     super({
       host: config.get<string>('REDIS_HOST', 'localhost'),
       port: config.get<number>('REDIS_PORT', 6379),
       password: config.get<string>('REDIS_PASSWORD') || undefined,
       lazyConnect: true,
+      maxRetriesPerRequest: null,
     });
   }
 
-  async onModuleInit() {
+  async onModuleInit(): Promise<void> {
     await this.connect();
   }
 
-  async onModuleDestroy() {
+  async onModuleDestroy(): Promise<void> {
     await this.quit();
   }
 }
