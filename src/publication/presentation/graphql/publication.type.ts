@@ -22,6 +22,9 @@ export class PublicationObject {
   @Field({ nullable: true })
   edition?: string;
 
+  @Field({ nullable: true })
+  coverUrl?: string;
+
   @Field(() => Int)
   publicationTypeId: number;
 
@@ -36,4 +39,19 @@ export class PublicationObject {
 
   @Field()
   updatedAt: Date;
+}
+
+@ObjectType()
+export class PaginatedPublicationsObject {
+  @Field(() => [PublicationObject])
+  items: PublicationObject[];
+
+  @Field(() => Int)
+  total: number;
+
+  @Field(() => Int)
+  page: number;
+
+  @Field(() => Int)
+  totalPages: number;
 }
