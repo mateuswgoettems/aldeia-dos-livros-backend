@@ -55,6 +55,9 @@ jobs:
       - name: Install dependencies
         run: yarn install
 
+      - name: Rebuild native addons
+        run: npm rebuild bcrypt
+
       - name: Generate Prisma client
         run: npx prisma generate
 
@@ -104,6 +107,9 @@ jobs:
 
       - name: Install dependencies
         run: yarn install
+
+      - name: Rebuild native addons
+        run: npm rebuild bcrypt
 
       - name: Generate Prisma client
         run: npx prisma generate
