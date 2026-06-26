@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   CreateOperatorInput,
@@ -52,7 +53,7 @@ export class OperatorService {
     await this.findOne(id);
     const { password, ...data } = input;
 
-    const updateData: Record<string, unknown> = { ...data };
+    const updateData: Prisma.OperatorUpdateInput = { ...data };
     if (password) {
       const salt = await bcrypt.genSalt();
       updateData.passwordHash = await bcrypt.hash(password, salt);
