@@ -117,8 +117,8 @@ jobs:
       - name: Create .env.test
         run: cp .env.test.example .env.test
 
-      - name: Run migrations
-        run: npx prisma migrate deploy
+      - name: Push schema to test database
+        run: npx prisma db push --accept-data-loss
         env:
           DATABASE_URL: postgresql://nestjs:secret@localhost:5432/aldeia_dos_livros_test
 
