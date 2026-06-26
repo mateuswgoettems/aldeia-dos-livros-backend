@@ -55,6 +55,9 @@ jobs:
       - name: Install dependencies
         run: yarn install
 
+      - name: Generate Prisma client
+        run: npx prisma generate
+
       - name: Run unit tests
         run: yarn test
 
@@ -101,6 +104,9 @@ jobs:
 
       - name: Install dependencies
         run: yarn install
+
+      - name: Generate Prisma client
+        run: npx prisma generate
 
       - name: Create .env.test
         run: cp .env.test.example .env.test
