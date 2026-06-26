@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { ReturnService } from '../application/return.service';
 import { ReturnObject } from './graphql/return.type';
 import { CreateReturnInput } from './graphql/return.input';
+import { toReturnObject } from './graphql/return.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -14,22 +15,25 @@ export class ReturnResolver {
 
   @Query(() => [ReturnObject])
   @Roles('OPERATOR')
-  returns(): Promise<ReturnObject[]> {
-    return this.service.findAll();
+  async returns(): Promise<ReturnObject[]> {
+    const returns = await this.service.findAll();
+    return returns.map(toReturnObject);
   }
 
   @Query(() => ReturnObject)
   @Roles('OPERATOR')
-  bookReturn(
+  async bookReturn(
     @Args('id', { type: () => Int }) id: number,
   ): Promise<ReturnObject> {
-    return this.service.findOne(id);
+    return toReturnObject(await this.service.findOne(id));
   }
 
   @Mutation(() => ReturnObject)
   @Roles('OPERATOR')
-  createReturn(@Args('input') input: CreateReturnInput): Promise<ReturnObject> {
-    return this.service.create(input);
+  async createReturn(
+    @Args('input') input: CreateReturnInput,
+  ): Promise<ReturnObject> {
+    return toReturnObject(await this.service.create(input));
   }
 
   @Mutation(() => Boolean)

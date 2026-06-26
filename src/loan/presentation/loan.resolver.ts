@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { LoanService } from '../application/loan.service';
 import { LoanObject } from './graphql/loan.type';
 import { CreateLoanInput } from './graphql/loan.input';
+import { toLoanObject } from './graphql/loan.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -14,20 +15,21 @@ export class LoanResolver {
 
   @Query(() => [LoanObject])
   @Roles('OPERATOR')
-  loans(): Promise<LoanObject[]> {
-    return this.service.findAll();
+  async loans(): Promise<LoanObject[]> {
+    const loans = await this.service.findAll();
+    return loans.map(toLoanObject);
   }
 
   @Query(() => LoanObject)
   @Roles('OPERATOR')
-  loan(@Args('id', { type: () => Int }) id: number): Promise<LoanObject> {
-    return this.service.findOne(id);
+  async loan(@Args('id', { type: () => Int }) id: number): Promise<LoanObject> {
+    return toLoanObject(await this.service.findOne(id));
   }
 
   @Mutation(() => LoanObject)
   @Roles('OPERATOR')
-  createLoan(@Args('input') input: CreateLoanInput): Promise<LoanObject> {
-    return this.service.create(input);
+  async createLoan(@Args('input') input: CreateLoanInput): Promise<LoanObject> {
+    return toLoanObject(await this.service.create(input));
   }
 
   @Mutation(() => Boolean)
