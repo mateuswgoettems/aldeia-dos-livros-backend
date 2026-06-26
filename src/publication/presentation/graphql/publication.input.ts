@@ -1,0 +1,57 @@
+import { Field, InputType, Int, PartialType } from '@nestjs/graphql';
+import {
+  IsInt,
+  IsISBN,
+  IsNotEmpty,
+  IsOptional,
+  IsPositive,
+  MaxLength,
+} from 'class-validator';
+import { AuthorRole } from '@prisma/client';
+
+@InputType()
+export class AuthorPublicationInput {
+  @Field(() => Int)
+  authorId: number;
+
+  @Field(() => AuthorRole, { nullable: true })
+  role?: AuthorRole;
+}
+
+@InputType()
+export class CreatePublicationInput {
+  @Field()
+  @IsNotEmpty()
+  @MaxLength(100)
+  title: string;
+
+  @Field(() => Int)
+  @IsInt()
+  @IsPositive()
+  publicationYear: number;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsISBN()
+  isbn?: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @MaxLength(50)
+  publisher?: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @MaxLength(10)
+  edition?: string;
+
+  @Field(() => Int)
+  @IsInt()
+  publicationTypeId: number;
+
+  @Field(() => [AuthorPublicationInput], { nullable: true })
+  authors?: AuthorPublicationInput[];
+}
+
+@InputType()
+export class UpdatePublicationInput extends PartialType(CreatePublicationInput) {}

@@ -1,0 +1,213 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { CopyStatus } from '@prisma/client';
+import { AppModule } from '../src/app.module';
+import { gqlRequest } from './helpers/graphql.helper';
+import {
+  cleanDatabase,
+  seedOperator,
+  seedUser,
+  prismaTest,
+} from './helpers/prisma-test.helper';
+
+describe('Loan & Return (e2e)', () => {
+  let app: INestApplication;
+  let operatorToken: string;
+
+  beforeAll(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = module.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    await app.init();
+  });
+
+  beforeEach(async () => {
+    await cleanDatabase();
+
+    await seedOperator({ email: 'op@loan-e2e.com', password: 'SecurePass1!' });
+
+    const loginRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "op@loan-e2e.com", password: "SecurePass1!" }) {
+          accessToken
+        }
+      }`,
+    );
+    operatorToken = loginRes.body.data.login.accessToken;
+  });
+
+  afterAll(async () => {
+    await cleanDatabase();
+    await prismaTest.$disconnect();
+    await app.close();
+  });
+
+  async function setupLoanFixture() {
+    const user = await seedUser();
+    const operator = await prismaTest.operator.findFirst({
+      where: { email: 'op@loan-e2e.com' },
+    });
+    const pubType = await prismaTest.publicationType.create({
+      data: { description: 'Book' },
+    });
+    const pub = await prismaTest.publication.create({
+      data: {
+        title: 'Clean Code',
+        publicationYear: 2008,
+        publicationTypeId: pubType.id,
+      },
+    });
+    const copy = await prismaTest.copy.create({
+      data: { publicationId: pub.id, status: CopyStatus.AVAILABLE },
+    });
+    return { user, operator: operator!, copy };
+  }
+
+  it('should create a loan and mark copy as BORROWED', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation CreateLoan($input: CreateLoanInput!) {
+        createLoan(input: $input) {
+          id
+          copyId
+          userId
+        }
+      }`,
+      {
+        input: {
+          operatorId: operator.id,
+          copyId: copy.id,
+          userId: user.id,
+          expectedReturnDate: '2026-01-31',
+        },
+      },
+      operatorToken,
+    );
+
+    expect(res.body.data?.createLoan?.id).toBeDefined();
+    expect(res.body.data.createLoan.copyId).toBe(copy.id);
+
+    const updatedCopy = await prismaTest.copy.findUnique({
+      where: { id: copy.id },
+    });
+    expect(updatedCopy?.status).toBe(CopyStatus.BORROWED);
+  });
+
+  it('should reject loan when copy is not AVAILABLE', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+    await prismaTest.copy.update({
+      where: { id: copy.id },
+      data: { status: CopyStatus.BORROWED },
+    });
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          operatorId: ${operator.id}
+          copyId: ${copy.id}
+          userId: ${user.id}
+          expectedReturnDate: "2026-01-31"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors[0].message).toMatch(/not available/i);
+  });
+
+  it('should process a return and mark copy as AVAILABLE again', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+
+    const loanRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          operatorId: ${operator.id}
+          copyId: ${copy.id}
+          userId: ${user.id}
+          expectedReturnDate: "2026-01-31"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+    const loanId = loanRes.body.data.createLoan.id;
+
+    const retRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createReturn(input: {
+          loanId: ${loanId}
+          operatorId: ${operator.id}
+          returnDate: "2025-12-01"
+        }) { id loanId }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    expect(retRes.body.data?.createReturn?.loanId).toBe(loanId);
+
+    const updatedCopy = await prismaTest.copy.findUnique({
+      where: { id: copy.id },
+    });
+    expect(updatedCopy?.status).toBe(CopyStatus.AVAILABLE);
+  });
+
+  it('should reject duplicate return for the same loan', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+
+    const loanRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          operatorId: ${operator.id}
+          copyId: ${copy.id}
+          userId: ${user.id}
+          expectedReturnDate: "2026-01-31"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+    const loanId = loanRes.body.data.createLoan.id;
+
+    await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createReturn(input: {
+          loanId: ${loanId}
+          operatorId: ${operator.id}
+          returnDate: "2025-12-01"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    const duplicateRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createReturn(input: {
+          loanId: ${loanId}
+          operatorId: ${operator.id}
+          returnDate: "2025-12-02"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    expect(duplicateRes.body.errors).toBeDefined();
+    expect(duplicateRes.body.errors[0].message).toMatch(/already been returned/i);
+  });
+});
