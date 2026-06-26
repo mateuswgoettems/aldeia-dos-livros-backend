@@ -17,6 +17,7 @@ import { OperatorModule } from './operator/operator.module';
 import { PublicationTypeModule } from './publication-type/publication-type.module';
 import { AuthorModule } from './author/author.module';
 import { PublicationModule } from './publication/publication.module';
+import { StorageModule } from './storage/storage.module';
 import { CopyModule } from './copy/copy.module';
 import { LoanModule } from './loan/loan.module';
 import { ReturnModule } from './return/return.module';
@@ -64,6 +65,7 @@ import { ReturnModule } from './return/return.module';
     PublicationTypeModule,
     AuthorModule,
     PublicationModule,
+    StorageModule,
     CopyModule,
     LoanModule,
     ReturnModule,

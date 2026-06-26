@@ -10,7 +10,9 @@ const mockPrisma = {
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    count: jest.fn(),
   },
+  $transaction: jest.fn(),
 };
 
 const validInput = {
@@ -103,5 +105,20 @@ describe('UserService', () => {
       mockPrisma.user.update.mockResolvedValue({ id: 1 });
       expect(await service.remove(1)).toBe(true);
     });
+  });
+
+  it('returns paginated result with correct totalPages', async () => {
+    const fakeUsers = [{ id: 1, fullName: 'Alice', deletedAt: null }];
+    mockPrisma.user.findMany = jest.fn().mockResolvedValue(fakeUsers);
+    mockPrisma.user.count = jest.fn().mockResolvedValue(45);
+    mockPrisma.$transaction = jest
+      .fn()
+      .mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+
+    const result = await service.findAll({ page: 2, limit: 10 });
+
+    expect(result.total).toBe(45);
+    expect(result.totalPages).toBe(5);
+    expect(result.page).toBe(2);
   });
 });
