@@ -6,6 +6,7 @@ import {
   CreatePublicationInput,
   UpdatePublicationInput,
 } from './graphql/publication.input';
+import { toPublicationObject } from './graphql/publication.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -16,32 +17,33 @@ export class PublicationResolver {
   constructor(private readonly service: PublicationService) {}
 
   @Query(() => [PublicationObject])
-  publications(): Promise<PublicationObject[]> {
-    return this.service.findAll();
+  async publications(): Promise<PublicationObject[]> {
+    const publications = await this.service.findAll();
+    return publications.map(toPublicationObject);
   }
 
   @Query(() => PublicationObject)
-  publication(
+  async publication(
     @Args('id', { type: () => Int }) id: number,
   ): Promise<PublicationObject> {
-    return this.service.findOne(id);
+    return toPublicationObject(await this.service.findOne(id));
   }
 
   @Mutation(() => PublicationObject)
   @Roles('OPERATOR')
-  createPublication(
+  async createPublication(
     @Args('input') input: CreatePublicationInput,
   ): Promise<PublicationObject> {
-    return this.service.create(input);
+    return toPublicationObject(await this.service.create(input));
   }
 
   @Mutation(() => PublicationObject)
   @Roles('OPERATOR')
-  updatePublication(
+  async updatePublication(
     @Args('id', { type: () => Int }) id: number,
     @Args('input') input: UpdatePublicationInput,
   ): Promise<PublicationObject> {
-    return this.service.update(id, input);
+    return toPublicationObject(await this.service.update(id, input));
   }
 
   @Mutation(() => Boolean)

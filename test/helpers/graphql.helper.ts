@@ -1,7 +1,8 @@
 import * as request from 'supertest';
+import type { Server } from 'http';
 
 export function gqlRequest(
-  app: unknown,
+  app: Server,
   query: string,
   variables?: Record<string, unknown>,
   token?: string,

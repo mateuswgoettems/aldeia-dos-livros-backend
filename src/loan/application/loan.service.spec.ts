@@ -56,7 +56,9 @@ describe('LoanService', () => {
 
     it('should throw NotFoundException when copy does not exist', async () => {
       mockPrisma.copy.findFirst.mockResolvedValue(null);
-      await expect(service.create(createInput)).rejects.toThrow(NotFoundException);
+      await expect(service.create(createInput)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw BadRequestException when copy is not AVAILABLE', async () => {

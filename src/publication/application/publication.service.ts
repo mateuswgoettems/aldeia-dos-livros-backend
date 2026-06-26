@@ -47,7 +47,10 @@ export class PublicationService {
             }
           : undefined,
       },
-      include: { publicationType: true, authors: { include: { author: true } } },
+      include: {
+        publicationType: true,
+        authors: { include: { author: true } },
+      },
     });
   }
 
@@ -66,7 +69,10 @@ export class PublicationService {
             }
           : undefined,
       },
-      include: { publicationType: true, authors: { include: { author: true } } },
+      include: {
+        publicationType: true,
+        authors: { include: { author: true } },
+      },
     });
   }
 

@@ -14,7 +14,11 @@ export class LoanService {
   findAll() {
     return this.prisma.loan.findMany({
       where: { deletedAt: null },
-      include: { operator: true, copy: { include: { publication: true } }, user: true },
+      include: {
+        operator: true,
+        copy: { include: { publication: true } },
+        user: true,
+      },
       orderBy: { loanDateTime: 'desc' },
     });
   }

@@ -4,9 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
-import { UserRole } from '@prisma/client';
+import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { CreateUserInput, UpdateUserInput } from '../presentation/graphql/user.input';
+import {
+  CreateUserInput,
+  UpdateUserInput,
+} from '../presentation/graphql/user.input';
 
 @Injectable()
 export class UserService {
@@ -32,11 +35,16 @@ export class UserService {
 
     const exists = await this.prisma.user.findFirst({
       where: {
-        OR: [{ email: data.email }, { cpf: data.cpf }, { username: data.username }],
+        OR: [
+          { email: data.email },
+          { cpf: data.cpf },
+          { username: data.username },
+        ],
         deletedAt: null,
       },
     });
-    if (exists) throw new ConflictException('Email, CPF or username already in use');
+    if (exists)
+      throw new ConflictException('Email, CPF or username already in use');
 
     const salt = await bcrypt.genSalt();
     const passwordHash = await bcrypt.hash(password, salt);
@@ -55,7 +63,7 @@ export class UserService {
     await this.findOne(id);
     const { password, ...data } = input;
 
-    const updateData: Record<string, unknown> = { ...data };
+    const updateData: Prisma.UserUpdateInput = { ...data };
     if (password) {
       const salt = await bcrypt.genSalt();
       updateData.passwordHash = await bcrypt.hash(password, salt);

@@ -3,6 +3,7 @@ import { UseGuards } from '@nestjs/common';
 import { UserService } from '../application/user.service';
 import { UserObject } from './graphql/user.type';
 import { CreateUserInput, UpdateUserInput } from './graphql/user.input';
+import { toUserObject } from './graphql/user.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -14,29 +15,30 @@ export class UserResolver {
 
   @Query(() => [UserObject])
   @Roles('OPERATOR')
-  users(): Promise<UserObject[]> {
-    return this.service.findAll();
+  async users(): Promise<UserObject[]> {
+    const users = await this.service.findAll();
+    return users.map(toUserObject);
   }
 
   @Query(() => UserObject)
   @Roles('OPERATOR')
-  user(@Args('id', { type: () => Int }) id: number): Promise<UserObject> {
-    return this.service.findOne(id);
+  async user(@Args('id', { type: () => Int }) id: number): Promise<UserObject> {
+    return toUserObject(await this.service.findOne(id));
   }
 
   @Mutation(() => UserObject)
   @Roles('OPERATOR')
-  createUser(@Args('input') input: CreateUserInput): Promise<UserObject> {
-    return this.service.create(input);
+  async createUser(@Args('input') input: CreateUserInput): Promise<UserObject> {
+    return toUserObject(await this.service.create(input));
   }
 
   @Mutation(() => UserObject)
   @Roles('OPERATOR')
-  updateUser(
+  async updateUser(
     @Args('id', { type: () => Int }) id: number,
     @Args('input') input: UpdateUserInput,
   ): Promise<UserObject> {
-    return this.service.update(id, input);
+    return toUserObject(await this.service.update(id, input));
   }
 
   @Mutation(() => Boolean)

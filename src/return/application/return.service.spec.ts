@@ -55,7 +55,9 @@ describe('ReturnService', () => {
 
     it('should throw NotFoundException when loan does not exist', async () => {
       mockPrisma.loan.findFirst.mockResolvedValue(null);
-      await expect(service.create(createInput)).rejects.toThrow(NotFoundException);
+      await expect(service.create(createInput)).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('should throw BadRequestException when loan already returned', async () => {
