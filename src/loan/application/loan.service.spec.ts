@@ -1,0 +1,79 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { CopyStatus } from '@prisma/client';
+import { LoanService } from './loan.service';
+import { PrismaService } from '../../infrastructure/database/prisma.service';
+
+const mockPrisma = {
+  loan: {
+    findMany: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+  },
+  copy: {
+    findFirst: jest.fn(),
+    update: jest.fn(),
+  },
+  $transaction: jest.fn(),
+};
+
+const createInput = {
+  operatorId: 1,
+  copyId: 1,
+  userId: 1,
+  expectedReturnDate: '2025-12-31',
+};
+
+describe('LoanService', () => {
+  let service: LoanService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        LoanService,
+        { provide: PrismaService, useValue: mockPrisma },
+      ],
+    }).compile();
+    service = module.get<LoanService>(LoanService);
+  });
+
+  describe('create', () => {
+    it('should create a loan and update copy status to BORROWED', async () => {
+      mockPrisma.copy.findFirst.mockResolvedValue({
+        id: 1,
+        status: CopyStatus.AVAILABLE,
+      });
+      const mockLoan = { id: 1, copyId: 1, userId: 1 };
+      mockPrisma.$transaction.mockResolvedValue([mockLoan, { id: 1 }]);
+
+      const result = await service.create(createInput);
+
+      expect(result).toEqual(mockLoan);
+      expect(mockPrisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundException when copy does not exist', async () => {
+      mockPrisma.copy.findFirst.mockResolvedValue(null);
+      await expect(service.create(createInput)).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException when copy is not AVAILABLE', async () => {
+      mockPrisma.copy.findFirst.mockResolvedValue({
+        id: 1,
+        status: CopyStatus.BORROWED,
+      });
+      await expect(service.create(createInput)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('findOne', () => {
+    it('should throw NotFoundException when loan not found', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue(null);
+      await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
+    });
+  });
+});

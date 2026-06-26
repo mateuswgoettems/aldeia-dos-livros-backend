@@ -1,0 +1,51 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { CopyStatus } from '@prisma/client';
+import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { CreateCopyInput, UpdateCopyInput } from '../presentation/graphql/copy.input';
+
+@Injectable()
+export class CopyService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findAll(status?: CopyStatus) {
+    return this.prisma.copy.findMany({
+      where: { deletedAt: null, ...(status ? { status } : {}) },
+      include: { publication: true },
+      orderBy: { id: 'asc' },
+    });
+  }
+
+  async findOne(id: number) {
+    const copy = await this.prisma.copy.findFirst({
+      where: { id, deletedAt: null },
+      include: { publication: true },
+    });
+    if (!copy) throw new NotFoundException(`Copy #${id} not found`);
+    return copy;
+  }
+
+  create(input: CreateCopyInput) {
+    return this.prisma.copy.create({
+      data: { ...input, status: input.status ?? CopyStatus.AVAILABLE },
+      include: { publication: true },
+    });
+  }
+
+  async update(id: number, input: UpdateCopyInput) {
+    await this.findOne(id);
+    return this.prisma.copy.update({
+      where: { id },
+      data: input,
+      include: { publication: true },
+    });
+  }
+
+  async remove(id: number) {
+    await this.findOne(id);
+    await this.prisma.copy.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    return true;
+  }
+}
