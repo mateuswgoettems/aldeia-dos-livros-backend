@@ -54,3 +54,18 @@ export class UserObject {
   @Field()
   updatedAt: Date;
 }
+
+@ObjectType()
+export class PaginatedUsersObject {
+  @Field(() => [UserObject])
+  items: UserObject[];
+
+  @Field(() => Int)
+  total: number;
+
+  @Field(() => Int)
+  page: number;
+
+  @Field(() => Int)
+  totalPages: number;
+}

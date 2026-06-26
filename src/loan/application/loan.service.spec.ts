@@ -10,6 +10,7 @@ const mockPrisma = {
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    count: jest.fn(),
   },
   copy: {
     findFirst: jest.fn(),
@@ -77,5 +78,19 @@ describe('LoanService', () => {
       mockPrisma.loan.findFirst.mockResolvedValue(null);
       await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
     });
+  });
+
+  it('returns paginated result with correct totalPages', async () => {
+    const fakeLoans = [{ id: 1, deletedAt: null }];
+    mockPrisma.loan.findMany = jest.fn().mockResolvedValue(fakeLoans);
+    mockPrisma.loan.count = jest.fn().mockResolvedValue(7);
+    mockPrisma.$transaction = jest
+      .fn()
+      .mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+
+    const result = await service.findAll({ page: 1, limit: 5 });
+
+    expect(result.total).toBe(7);
+    expect(result.totalPages).toBe(2);
   });
 });
