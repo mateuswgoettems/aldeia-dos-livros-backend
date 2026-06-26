@@ -22,6 +22,9 @@ export class PublicationObject {
   @Field({ nullable: true })
   edition?: string;
 
+  @Field({ nullable: true })
+  coverUrl?: string;
+
   @Field(() => Int)
   publicationTypeId: number;
 

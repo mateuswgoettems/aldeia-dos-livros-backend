@@ -60,4 +60,23 @@ export class PublicationResolver {
   ): Promise<boolean> {
     return this.service.remove(id);
   }
+
+  @Mutation(() => String)
+  @Roles('OPERATOR')
+  async generateCoverUploadUrl(
+    @Args('publicationId', { type: () => Int }) publicationId: number,
+    @Args('contentType') contentType: string,
+  ): Promise<string> {
+    return this.service.generateCoverUploadUrl(publicationId, contentType);
+  }
+
+  @Mutation(() => PublicationObject)
+  @Roles('OPERATOR')
+  async removePublicationCover(
+    @Args('publicationId', { type: () => Int }) publicationId: number,
+  ): Promise<PublicationObject> {
+    return toPublicationObject(
+      await this.service.removePublicationCover(publicationId),
+    );
+  }
 }
