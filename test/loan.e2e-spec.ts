@@ -20,7 +20,9 @@ describe('Loan & Return (e2e)', () => {
     }).compile();
 
     app = module.createNestApplication();
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     await app.init();
   });
 
@@ -208,6 +210,8 @@ describe('Loan & Return (e2e)', () => {
     );
 
     expect(duplicateRes.body.errors).toBeDefined();
-    expect(duplicateRes.body.errors[0].message).toMatch(/already been returned/i);
+    expect(duplicateRes.body.errors[0].message).toMatch(
+      /already been returned/i,
+    );
   });
 });

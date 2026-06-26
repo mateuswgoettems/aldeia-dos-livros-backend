@@ -19,12 +19,14 @@ export async function cleanDatabase() {
   ]);
 }
 
-export async function seedOperator(override?: Partial<{
-  email: string;
-  username: string;
-  fullName: string;
-  password: string;
-}>) {
+export async function seedOperator(
+  override?: Partial<{
+    email: string;
+    username: string;
+    fullName: string;
+    password: string;
+  }>,
+) {
   const password = override?.password ?? 'SecurePass1!';
   const salt = await bcrypt.genSalt();
   const passwordHash = await bcrypt.hash(password, salt);
@@ -40,10 +42,12 @@ export async function seedOperator(override?: Partial<{
   });
 }
 
-export async function seedUser(override?: Partial<{
-  email: string;
-  password: string;
-}>) {
+export async function seedUser(
+  override?: Partial<{
+    email: string;
+    password: string;
+  }>,
+) {
   const password = override?.password ?? 'SecurePass1!';
   const salt = await bcrypt.genSalt();
   const passwordHash = await bcrypt.hash(password, salt);

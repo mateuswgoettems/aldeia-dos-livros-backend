@@ -4,6 +4,7 @@ import { CopyStatus } from '@prisma/client';
 import { CopyService } from '../application/copy.service';
 import { CopyObject } from './graphql/copy.type';
 import { CreateCopyInput, UpdateCopyInput } from './graphql/copy.input';
+import { toCopyObject } from './graphql/copy.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -14,31 +15,32 @@ export class CopyResolver {
   constructor(private readonly service: CopyService) {}
 
   @Query(() => [CopyObject])
-  copies(
+  async copies(
     @Args('status', { type: () => CopyStatus, nullable: true })
     status?: CopyStatus,
   ): Promise<CopyObject[]> {
-    return this.service.findAll(status);
+    const copies = await this.service.findAll(status);
+    return copies.map(toCopyObject);
   }
 
   @Query(() => CopyObject)
-  copy(@Args('id', { type: () => Int }) id: number): Promise<CopyObject> {
-    return this.service.findOne(id);
+  async copy(@Args('id', { type: () => Int }) id: number): Promise<CopyObject> {
+    return toCopyObject(await this.service.findOne(id));
   }
 
   @Mutation(() => CopyObject)
   @Roles('OPERATOR')
-  createCopy(@Args('input') input: CreateCopyInput): Promise<CopyObject> {
-    return this.service.create(input);
+  async createCopy(@Args('input') input: CreateCopyInput): Promise<CopyObject> {
+    return toCopyObject(await this.service.create(input));
   }
 
   @Mutation(() => CopyObject)
   @Roles('OPERATOR')
-  updateCopy(
+  async updateCopy(
     @Args('id', { type: () => Int }) id: number,
     @Args('input') input: UpdateCopyInput,
   ): Promise<CopyObject> {
-    return this.service.update(id, input);
+    return toCopyObject(await this.service.update(id, input));
   }
 
   @Mutation(() => Boolean)

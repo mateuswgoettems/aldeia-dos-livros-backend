@@ -2,6 +2,9 @@
 /dist
 /node_modules
 /database
+
+# auto-generated GraphQL schema (code-first, regenerated on every app boot)
+/src/schema.gql
 .vscode
 .env
 .env.production

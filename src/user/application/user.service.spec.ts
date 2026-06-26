@@ -61,7 +61,9 @@ describe('UserService', () => {
 
     it('should throw ConflictException when email/cpf/username already exists', async () => {
       mockPrisma.user.findFirst.mockResolvedValueOnce({ id: 99 });
-      await expect(service.create(validInput)).rejects.toThrow(ConflictException);
+      await expect(service.create(validInput)).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 

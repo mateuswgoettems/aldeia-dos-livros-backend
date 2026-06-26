@@ -1,6 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { CreateAuthorInput, UpdateAuthorInput } from '../presentation/graphql/author.input';
+import {
+  CreateAuthorInput,
+  UpdateAuthorInput,
+} from '../presentation/graphql/author.input';
 
 @Injectable()
 export class AuthorService {
