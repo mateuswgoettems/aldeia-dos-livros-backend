@@ -1,0 +1,184 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  PROFESSOR
+  STAFF
+}
+
+enum CopyStatus {
+  AVAILABLE
+  BORROWED
+  MAINTENANCE
+}
+
+enum AuthorRole {
+  MAIN_AUTHOR
+  CO_AUTHOR
+  EDITOR
+  TRANSLATOR
+}
+
+model User {
+  id                Int        @id @default(autoincrement())
+  cpf               String     @unique @db.VarChar(14)
+  matricula         String     @unique @db.VarChar(10)
+  active            Boolean    @default(true)
+  fullName          String     @db.VarChar(60)
+  username          String     @unique @db.VarChar(20)
+  email             String     @unique @db.VarChar(80)
+  passwordHash      String     @db.VarChar(64)
+  salt              String
+  role              UserRole   @default(STUDENT)
+  profession        String?    @db.VarChar(50)
+  gender            String?    @db.VarChar(2)
+  streetAddress     String?    @db.VarChar(50)
+  addressNumber     Int?
+  neighborhood      String?    @db.VarChar(30)
+  uf                String?    @db.VarChar(2)
+  phone             String?    @db.VarChar(13)
+  confirmationToken String?    @db.VarChar(64)
+  recoverToken      String?    @db.VarChar(64)
+  loans             Loan[]
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+  deletedAt         DateTime?
+
+  @@index([email])
+  @@index([cpf])
+  @@index([role])
+  @@index([active, deletedAt])
+}
+
+model Operator {
+  id                Int      @id @default(autoincrement())
+  email             String   @unique @db.VarChar(80)
+  username          String   @unique @db.VarChar(20)
+  fullName          String   @db.VarChar(60)
+  passwordHash      String   @db.VarChar(64)
+  salt              String
+  confirmationToken String?  @db.VarChar(64)
+  recoverToken      String?  @db.VarChar(64)
+  loans             Loan[]
+  returns           Return[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  deletedAt         DateTime?
+
+  @@index([email])
+  @@index([deletedAt])
+}
+
+model PublicationType {
+  id           Int           @id @default(autoincrement())
+  description  String        @db.VarChar(50)
+  publications Publication[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  deletedAt    DateTime?
+}
+
+model Author {
+  id           Int                 @id @default(autoincrement())
+  name         String              @db.VarChar(60)
+  publications AuthorPublication[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  deletedAt    DateTime?
+
+  @@index([name])
+}
+
+model Publication {
+  id                Int                 @id @default(autoincrement())
+  title             String              @db.VarChar(100)
+  publicationYear   Int
+  isbn              String?             @unique @db.VarChar(17)
+  publisher         String?             @db.VarChar(50)
+  edition           String?             @db.VarChar(10)
+  publicationTypeId Int
+  publicationType   PublicationType     @relation(fields: [publicationTypeId], references: [id])
+  authors           AuthorPublication[]
+  copies            Copy[]
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  deletedAt         DateTime?
+
+  @@index([title])
+  @@index([isbn])
+  @@index([publicationTypeId])
+  @@index([publicationYear])
+}
+
+model AuthorPublication {
+  authorId      Int
+  publicationId Int
+  role          AuthorRole?
+  author        Author      @relation(fields: [authorId], references: [id])
+  publication   Publication @relation(fields: [publicationId], references: [id])
+  createdAt     DateTime    @default(now())
+
+  @@id([authorId, publicationId])
+  @@index([publicationId])
+  @@index([authorId])
+}
+
+model Copy {
+  id            Int         @id @default(autoincrement())
+  status        CopyStatus  @default(AVAILABLE)
+  publicationId Int
+  publication   Publication @relation(fields: [publicationId], references: [id])
+  loans         Loan[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
+
+  @@index([publicationId])
+  @@index([status])
+}
+
+model Loan {
+  id                 Int      @id @default(autoincrement())
+  loanDateTime       DateTime
+  expectedReturnDate DateTime @db.Date
+  operatorId         Int
+  copyId             Int
+  userId             Int
+  operator           Operator @relation(fields: [operatorId], references: [id])
+  copy               Copy     @relation(fields: [copyId], references: [id])
+  user               User     @relation(fields: [userId], references: [id])
+  return             Return?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  deletedAt          DateTime?
+
+  @@index([operatorId])
+  @@index([copyId])
+  @@index([userId])
+  @@index([expectedReturnDate])
+  @@index([deletedAt])
+}
+
+model Return {
+  id           Int      @id @default(autoincrement())
+  returnDate   DateTime @db.Date
+  returnTime   DateTime
+  loanId       Int      @unique
+  operatorId   Int
+  loan         Loan     @relation(fields: [loanId], references: [id])
+  operator     Operator @relation(fields: [operatorId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  @@index([operatorId])
+  @@index([returnDate])
+}

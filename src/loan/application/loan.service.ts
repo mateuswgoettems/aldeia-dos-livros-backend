@@ -1,0 +1,79 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CopyStatus } from '@prisma/client';
+import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { CreateLoanInput } from '../presentation/graphql/loan.input';
+
+@Injectable()
+export class LoanService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findAll() {
+    return this.prisma.loan.findMany({
+      where: { deletedAt: null },
+      include: { operator: true, copy: { include: { publication: true } }, user: true },
+      orderBy: { loanDateTime: 'desc' },
+    });
+  }
+
+  async findOne(id: number) {
+    const loan = await this.prisma.loan.findFirst({
+      where: { id, deletedAt: null },
+      include: {
+        operator: true,
+        copy: { include: { publication: true } },
+        user: true,
+        return: true,
+      },
+    });
+    if (!loan) throw new NotFoundException(`Loan #${id} not found`);
+    return loan;
+  }
+
+  async create(input: CreateLoanInput) {
+    const copy = await this.prisma.copy.findFirst({
+      where: { id: input.copyId, deletedAt: null },
+    });
+    if (!copy) throw new NotFoundException(`Copy #${input.copyId} not found`);
+    if (copy.status !== CopyStatus.AVAILABLE) {
+      throw new BadRequestException(
+        `Copy #${input.copyId} is not available (current status: ${copy.status})`,
+      );
+    }
+
+    const [loan] = await this.prisma.$transaction([
+      this.prisma.loan.create({
+        data: {
+          loanDateTime: new Date(),
+          expectedReturnDate: new Date(input.expectedReturnDate),
+          operatorId: input.operatorId,
+          copyId: input.copyId,
+          userId: input.userId,
+        },
+        include: {
+          operator: true,
+          copy: { include: { publication: true } },
+          user: true,
+        },
+      }),
+      this.prisma.copy.update({
+        where: { id: input.copyId },
+        data: { status: CopyStatus.BORROWED },
+      }),
+    ]);
+
+    return loan;
+  }
+
+  async remove(id: number) {
+    await this.findOne(id);
+    await this.prisma.loan.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    return true;
+  }
+}

@@ -1,0 +1,154 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
+import * as bcrypt from 'bcrypt';
+import { AuthService } from './auth.service';
+import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { UserRole } from '@prisma/client';
+
+const mockPrisma = {
+  user: { findUnique: jest.fn() },
+  operator: { findUnique: jest.fn() },
+};
+
+const mockJwtService = {
+  sign: jest.fn().mockReturnValue('signed_token'),
+  verify: jest.fn(),
+};
+
+const mockConfig = {
+  getOrThrow: jest.fn().mockReturnValue('secret'),
+  get: jest.fn().mockReturnValue('15m'),
+};
+
+describe('AuthService', () => {
+  let service: AuthService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        AuthService,
+        { provide: PrismaService, useValue: mockPrisma },
+        { provide: JwtService, useValue: mockJwtService },
+        { provide: ConfigService, useValue: mockConfig },
+      ],
+    }).compile();
+
+    service = module.get<AuthService>(AuthService);
+  });
+
+  describe('login', () => {
+    const passwordHash = bcrypt.hashSync('password123', 10);
+
+    it('should return tokens when user credentials are valid', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        deletedAt: null,
+      });
+
+      const result = await service.login('user@test.com', 'password123');
+
+      expect(result.accessToken).toBe('signed_token');
+      expect(result.refreshToken).toBe('signed_token');
+      expect(result.entityType).toBe('user');
+      expect(result.role).toBe(UserRole.STUDENT);
+    });
+
+    it('should return tokens when operator credentials are valid', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.operator.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'op@test.com',
+        passwordHash,
+        deletedAt: null,
+      });
+
+      const result = await service.login('op@test.com', 'password123');
+
+      expect(result.entityType).toBe('operator');
+      expect(result.role).toBe('OPERATOR');
+    });
+
+    it('should throw UnauthorizedException when email is not found', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.operator.findUnique.mockResolvedValue(null);
+
+      await expect(service.login('nope@test.com', 'pw')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('should throw UnauthorizedException when password is wrong', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        deletedAt: null,
+      });
+
+      await expect(
+        service.login('user@test.com', 'wrong_password'),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+  });
+
+  describe('refreshToken', () => {
+    it('should return new tokens for a valid refresh token', async () => {
+      mockJwtService.verify.mockReturnValue({
+        sub: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        entityType: 'user',
+      });
+
+      const result = await service.refreshToken('valid_refresh_token');
+
+      expect(result.accessToken).toBe('signed_token');
+    });
+
+    it('should throw UnauthorizedException for an invalid refresh token', async () => {
+      mockJwtService.verify.mockImplementation(() => {
+        throw new Error('invalid');
+      });
+
+      await expect(service.refreshToken('bad_token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  describe('validatePayload', () => {
+    it('should return payload when user exists', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({ id: 1 });
+
+      const payload = {
+        sub: 1,
+        email: 'u@test.com',
+        role: 'STUDENT',
+        entityType: 'user' as const,
+      };
+      const result = await service.validatePayload(payload);
+
+      expect(result).toEqual(payload);
+    });
+
+    it('should return null when user is not found', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+
+      const result = await service.validatePayload({
+        sub: 99,
+        email: 'ghost@test.com',
+        role: 'STUDENT',
+        entityType: 'user',
+      });
+
+      expect(result).toBeNull();
+    });
+  });
+});

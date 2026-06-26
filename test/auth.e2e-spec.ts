@@ -1,0 +1,103 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { AppModule } from '../src/app.module';
+import { gqlRequest } from './helpers/graphql.helper';
+import { cleanDatabase, seedOperator, prismaTest } from './helpers/prisma-test.helper';
+
+describe('Auth (e2e)', () => {
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = module.createNestApplication();
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    await app.init();
+  });
+
+  beforeEach(async () => {
+    await cleanDatabase();
+  });
+
+  afterAll(async () => {
+    await cleanDatabase();
+    await prismaTest.$disconnect();
+    await app.close();
+  });
+
+  it('should login as operator and return tokens', async () => {
+    await seedOperator({ email: 'op@e2e.com', password: 'SecurePass1!' });
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "op@e2e.com", password: "SecurePass1!" }) {
+          accessToken
+          refreshToken
+          entityType
+          role
+        }
+      }`,
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.login.accessToken).toBeDefined();
+    expect(res.body.data.login.entityType).toBe('operator');
+    expect(res.body.data.login.role).toBe('OPERATOR');
+  });
+
+  it('should reject login with wrong password', async () => {
+    await seedOperator({ email: 'op@e2e.com', password: 'SecurePass1!' });
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "op@e2e.com", password: "WrongPassword1!" }) {
+          accessToken
+        }
+      }`,
+    );
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors[0].message).toMatch(/Invalid credentials/);
+  });
+
+  it('should reject access to protected query without token', async () => {
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `query { users { id } }`,
+    );
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors[0].message).toMatch(/Unauthorized/i);
+  });
+
+  it('should refresh tokens with a valid refresh token', async () => {
+    await seedOperator({ email: 'op@e2e.com', password: 'SecurePass1!' });
+
+    const loginRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "op@e2e.com", password: "SecurePass1!" }) {
+          refreshToken
+        }
+      }`,
+    );
+
+    const refreshToken = loginRes.body.data.login.refreshToken;
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        refreshToken(token: "${refreshToken}") {
+          accessToken
+        }
+      }`,
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.refreshToken.accessToken).toBeDefined();
+  });
+});

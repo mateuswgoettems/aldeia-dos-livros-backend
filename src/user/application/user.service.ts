@@ -1,0 +1,76 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import * as bcrypt from 'bcrypt';
+import { UserRole } from '@prisma/client';
+import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { CreateUserInput, UpdateUserInput } from '../presentation/graphql/user.input';
+
+@Injectable()
+export class UserService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  findAll() {
+    return this.prisma.user.findMany({
+      where: { deletedAt: null },
+      orderBy: { fullName: 'asc' },
+    });
+  }
+
+  async findOne(id: number) {
+    const user = await this.prisma.user.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!user) throw new NotFoundException(`User #${id} not found`);
+    return user;
+  }
+
+  async create(input: CreateUserInput) {
+    const { password, ...data } = input;
+
+    const exists = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ email: data.email }, { cpf: data.cpf }, { username: data.username }],
+        deletedAt: null,
+      },
+    });
+    if (exists) throw new ConflictException('Email, CPF or username already in use');
+
+    const salt = await bcrypt.genSalt();
+    const passwordHash = await bcrypt.hash(password, salt);
+
+    return this.prisma.user.create({
+      data: {
+        ...data,
+        role: data.role ?? UserRole.STUDENT,
+        passwordHash,
+        salt,
+      },
+    });
+  }
+
+  async update(id: number, input: UpdateUserInput) {
+    await this.findOne(id);
+    const { password, ...data } = input;
+
+    const updateData: Record<string, unknown> = { ...data };
+    if (password) {
+      const salt = await bcrypt.genSalt();
+      updateData.passwordHash = await bcrypt.hash(password, salt);
+      updateData.salt = salt;
+    }
+
+    return this.prisma.user.update({ where: { id }, data: updateData });
+  }
+
+  async remove(id: number) {
+    await this.findOne(id);
+    await this.prisma.user.update({
+      where: { id },
+      data: { deletedAt: new Date() },
+    });
+    return true;
+  }
+}
