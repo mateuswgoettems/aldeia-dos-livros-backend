@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   CreatePublicationInput,
@@ -105,6 +105,20 @@ export class PublicationService {
     publicationId: number,
     contentType: string,
   ): Promise<string> {
+    const ALLOWED_CONTENT_TYPES: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'image/gif': 'gif',
+    };
+
+    const ext = ALLOWED_CONTENT_TYPES[contentType];
+    if (!ext) {
+      throw new BadRequestException(
+        `Unsupported content type "${contentType}". Allowed: ${Object.keys(ALLOWED_CONTENT_TYPES).join(', ')}`,
+      );
+    }
+
     const pub = await this.findOne(publicationId);
 
     if (pub.coverUrl) {
@@ -112,7 +126,6 @@ export class PublicationService {
       await this.storage.deleteObject(oldKey);
     }
 
-    const ext = contentType.split('/')[1] ?? 'jpg';
     const key = `covers/${publicationId}-${Date.now()}.${ext}`;
     return this.storage.generatePresignedPutUrl(key, contentType);
   }
