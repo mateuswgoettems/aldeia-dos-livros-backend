@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { CacheModule } from '@nestjs/cache-manager';
 import { join } from 'path';
-import * as redisStore from 'cache-manager-ioredis-yet';
+import { redisInsStore } from 'cache-manager-ioredis-yet';
 import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
 
 import { PrismaModule } from './infrastructure/database/prisma.module';
@@ -48,13 +48,11 @@ import { ReturnModule } from './return/return.module';
 
     CacheModule.registerAsync({
       isGlobal: true,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        store: redisStore,
-        host: config.get<string>('REDIS_HOST', 'localhost'),
-        port: config.get<number>('REDIS_PORT', 6379),
-        password: config.get<string>('REDIS_PASSWORD') || undefined,
-        ttl: 30,
+      inject: [RedisService],
+      // Reuse the single ioredis connection managed by RedisModule instead of
+      // opening a second one just for the cache.
+      useFactory: (redis: RedisService) => ({
+        store: redisInsStore(redis, { ttl: 30_000 }),
       }),
     }),
 
