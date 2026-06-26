@@ -1,11 +1,15 @@
 import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { PublicationService } from '../application/publication.service';
-import { PublicationObject } from './graphql/publication.type';
+import {
+  PaginatedPublicationsObject,
+  PublicationObject,
+} from './graphql/publication.type';
 import {
   CreatePublicationInput,
   UpdatePublicationInput,
 } from './graphql/publication.input';
+import { PaginationInput } from '../../common/pagination/pagination.input';
 import { toPublicationObject } from './graphql/publication.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -16,10 +20,13 @@ import { Roles } from '../../common/decorators/roles.decorator';
 export class PublicationResolver {
   constructor(private readonly service: PublicationService) {}
 
-  @Query(() => [PublicationObject])
-  async publications(): Promise<PublicationObject[]> {
-    const publications = await this.service.findAll();
-    return publications.map(toPublicationObject);
+  @Query(() => PaginatedPublicationsObject)
+  async publications(
+    @Args('pagination', { type: () => PaginationInput, nullable: true })
+    pagination?: PaginationInput,
+  ): Promise<PaginatedPublicationsObject> {
+    const result = await this.service.findAll(pagination);
+    return { ...result, items: result.items.map(toPublicationObject) };
   }
 
   @Query(() => PublicationObject)

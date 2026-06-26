@@ -6,21 +6,33 @@ import {
 import { CopyStatus } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { CreateLoanInput } from '../presentation/graphql/loan.input';
+import { PaginationInput } from '../../common/pagination/pagination.input';
+import {
+  toPrismaSkipTake,
+  toPaginatedResult,
+} from '../../common/pagination/pagination.utils';
 
 @Injectable()
 export class LoanService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.loan.findMany({
-      where: { deletedAt: null },
-      include: {
-        operator: true,
-        copy: { include: { publication: true } },
-        user: true,
-      },
-      orderBy: { loanDateTime: 'desc' },
-    });
+  async findAll(pagination?: PaginationInput) {
+    const { skip, take } = toPrismaSkipTake(pagination);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.loan.findMany({
+        where: { deletedAt: null },
+        include: {
+          operator: true,
+          copy: { include: { publication: true } },
+          user: true,
+        },
+        orderBy: { loanDateTime: 'desc' },
+        skip,
+        take,
+      }),
+      this.prisma.loan.count({ where: { deletedAt: null } }),
+    ]);
+    return toPaginatedResult(items, total, pagination);
   }
 
   async findOne(id: number) {

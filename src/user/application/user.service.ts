@@ -10,16 +10,28 @@ import {
   CreateUserInput,
   UpdateUserInput,
 } from '../presentation/graphql/user.input';
+import { PaginationInput } from '../../common/pagination/pagination.input';
+import {
+  toPrismaSkipTake,
+  toPaginatedResult,
+} from '../../common/pagination/pagination.utils';
 
 @Injectable()
 export class UserService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.user.findMany({
-      where: { deletedAt: null },
-      orderBy: { fullName: 'asc' },
-    });
+  async findAll(pagination?: PaginationInput) {
+    const { skip, take } = toPrismaSkipTake(pagination);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where: { deletedAt: null },
+        orderBy: { fullName: 'asc' },
+        skip,
+        take,
+      }),
+      this.prisma.user.count({ where: { deletedAt: null } }),
+    ]);
+    return toPaginatedResult(items, total, pagination);
   }
 
   async findOne(id: number) {
