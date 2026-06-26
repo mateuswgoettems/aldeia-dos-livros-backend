@@ -2,12 +2,11 @@
 FROM node:22-alpine AS base
 WORKDIR /usr/src/app
 COPY package.json .yarnrc.yml yarn.lock ./
-COPY .yarn/releases/ ./.yarn/releases/
 COPY prisma/schema.prisma ./prisma/schema.prisma
 
 # ---- Builder ----
 FROM base AS builder
-RUN yarn install --immutable
+RUN corepack enable && yarn install --immutable
 COPY . .
 RUN npx prisma generate
 RUN yarn build
