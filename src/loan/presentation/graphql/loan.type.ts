@@ -38,3 +38,18 @@ export class LoanObject {
   @Field()
   updatedAt: Date;
 }
+
+@ObjectType()
+export class PaginatedLoansObject {
+  @Field(() => [LoanObject])
+  items: LoanObject[];
+
+  @Field(() => Int)
+  total: number;
+
+  @Field(() => Int)
+  page: number;
+
+  @Field(() => Int)
+  totalPages: number;
+}

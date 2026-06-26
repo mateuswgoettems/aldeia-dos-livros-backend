@@ -4,20 +4,32 @@ import {
   CreatePublicationInput,
   UpdatePublicationInput,
 } from '../presentation/graphql/publication.input';
+import { PaginationInput } from '../../common/pagination/pagination.input';
+import {
+  toPrismaSkipTake,
+  toPaginatedResult,
+} from '../../common/pagination/pagination.utils';
 
 @Injectable()
 export class PublicationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.publication.findMany({
-      where: { deletedAt: null },
-      include: {
-        publicationType: true,
-        authors: { include: { author: true } },
-      },
-      orderBy: { title: 'asc' },
-    });
+  async findAll(pagination?: PaginationInput) {
+    const { skip, take } = toPrismaSkipTake(pagination);
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.publication.findMany({
+        where: { deletedAt: null },
+        include: {
+          publicationType: true,
+          authors: { include: { author: true } },
+        },
+        orderBy: { title: 'asc' },
+        skip,
+        take,
+      }),
+      this.prisma.publication.count({ where: { deletedAt: null } }),
+    ]);
+    return toPaginatedResult(items, total, pagination);
   }
 
   async findOne(id: number) {
