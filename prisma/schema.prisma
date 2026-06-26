@@ -103,6 +103,7 @@ model Publication {
   isbn              String?             @unique @db.VarChar(17)
   publisher         String?             @db.VarChar(50)
   edition           String?             @db.VarChar(10)
+  coverUrl          String?             @db.VarChar(500)
   publicationTypeId Int
   publicationType   PublicationType     @relation(fields: [publicationTypeId], references: [id])
   authors           AuthorPublication[]
