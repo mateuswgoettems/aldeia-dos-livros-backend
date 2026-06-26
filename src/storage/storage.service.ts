@@ -50,7 +50,10 @@ export class StorageService {
   }
 
   extractKeyFromUrl(url: string): string {
-    return url.replace(`${this.publicUrl}/`, '');
+    const parsed = new URL(url);
+    const base = new URL(this.publicUrl);
+    // Strip the base path prefix (e.g. /bucket-name) leaving only the object key.
+    return parsed.pathname.slice(base.pathname.replace(/\/?$/, '/').length);
   }
 
   buildPublicUrl(key: string): string {
