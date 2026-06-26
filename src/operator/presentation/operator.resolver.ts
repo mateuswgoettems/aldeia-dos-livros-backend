@@ -6,6 +6,7 @@ import {
   CreateOperatorInput,
   UpdateOperatorInput,
 } from './graphql/operator.input';
+import { toOperatorObject } from './graphql/operator.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -17,33 +18,34 @@ export class OperatorResolver {
 
   @Query(() => [OperatorObject])
   @Roles('OPERATOR')
-  operators(): Promise<OperatorObject[]> {
-    return this.service.findAll();
+  async operators(): Promise<OperatorObject[]> {
+    const operators = await this.service.findAll();
+    return operators.map(toOperatorObject);
   }
 
   @Query(() => OperatorObject)
   @Roles('OPERATOR')
-  operator(
+  async operator(
     @Args('id', { type: () => Int }) id: number,
   ): Promise<OperatorObject> {
-    return this.service.findOne(id);
+    return toOperatorObject(await this.service.findOne(id));
   }
 
   @Mutation(() => OperatorObject)
   @Roles('OPERATOR')
-  createOperator(
+  async createOperator(
     @Args('input') input: CreateOperatorInput,
   ): Promise<OperatorObject> {
-    return this.service.create(input);
+    return toOperatorObject(await this.service.create(input));
   }
 
   @Mutation(() => OperatorObject)
   @Roles('OPERATOR')
-  updateOperator(
+  async updateOperator(
     @Args('id', { type: () => Int }) id: number,
     @Args('input') input: UpdateOperatorInput,
   ): Promise<OperatorObject> {
-    return this.service.update(id, input);
+    return toOperatorObject(await this.service.update(id, input));
   }
 
   @Mutation(() => Boolean)
