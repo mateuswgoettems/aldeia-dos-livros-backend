@@ -1,0 +1,136 @@
+name: PR Auto Labeler
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  label:
+    runs-on: [self-hosted, system]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Auto Label PR
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branchName = context.payload.pull_request.head.ref;
+            const allLabels = new Set();
+
+            const branchMappings = {
+              'feature/': ['enhancement', 'feature'],
+              'feat/': ['enhancement', 'feature'],
+              'fix/': ['bug', 'bugfix'],
+              'bugfix/': ['bug', 'bugfix'],
+              'hotfix/': ['bug', 'hotfix', 'priority-high'],
+              'docs/': ['documentation'],
+              'refactor/': ['refactoring', 'code-quality'],
+              'test/': ['testing'],
+              'chore/': ['chore', 'maintenance'],
+              'ci/': ['ci-cd'],
+              'perf/': ['performance'],
+              'style/': ['code-style'],
+              'security/': ['security', 'priority-high']
+            };
+
+            for (const [prefix, branchLabels] of Object.entries(branchMappings)) {
+              if (branchName.startsWith(prefix)) {
+                branchLabels.forEach(label => allLabels.add(label));
+                break;
+              }
+            }
+
+            const { data: files } = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+
+            const changedFiles = files.map(f => f.filename);
+
+            if (changedFiles.some(f => f.includes('test') || f.includes('.spec.') || f.includes('.test.'))) {
+              allLabels.add('testing');
+            }
+            if (changedFiles.some(f => f.endsWith('.md') || f.startsWith('docs/'))) {
+              allLabels.add('documentation');
+            }
+            if (changedFiles.some(f => f.includes('Dockerfile') || f.includes('docker-compose'))) {
+              allLabels.add('docker');
+            }
+
+            const isKubernetesFile = (filePath) => {
+              const lowerPath = filePath.toLowerCase();
+              if (!lowerPath.endsWith('.yaml') && !lowerPath.endsWith('.yml')) return false;
+              const kubernetesDirs = ['k8s/', 'kubernetes/', 'manifests/', 'helm/', 'charts/', 'templates/'];
+              if (kubernetesDirs.some(dir => lowerPath.includes(dir))) return true;
+              const fileName = lowerPath.split('/').pop() || '';
+              const kubernetesKeywords = ['deployment','service','configmap','secret','ingress','statefulset','daemonset','job','cronjob','pod','pv','pvc'];
+              return kubernetesKeywords.some(keyword => fileName.includes(keyword));
+            };
+
+            if (changedFiles.some(isKubernetesFile)) allLabels.add('kubernetes');
+            if (changedFiles.some(f => f.includes('package.json') || f.includes('yarn.lock') || f.includes('package-lock.json'))) {
+              allLabels.add('dependencies');
+            }
+            if (changedFiles.some(f => f.includes('.github/workflows'))) allLabels.add('ci-cd');
+
+            const { data: commits } = await github.rest.pulls.listCommits({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.payload.pull_request.number,
+            });
+
+            const conventionalTypes = {
+              'feat': ['enhancement', 'feature'],
+              'fix': ['bug', 'bugfix'],
+              'docs': ['documentation'],
+              'style': ['code-style'],
+              'refactor': ['refactoring'],
+              'perf': ['performance'],
+              'test': ['testing'],
+              'chore': ['chore'],
+              'ci': ['ci-cd'],
+              'build': ['build'],
+              'revert': ['revert']
+            };
+
+            for (const commit of commits) {
+              const message = commit.commit.message;
+              const match = message.match(/^(\w+)(\(.+\))?:/);
+              if (match) {
+                const type = match[1].toLowerCase();
+                if (conventionalTypes[type]) {
+                  conventionalTypes[type].forEach(label => allLabels.add(label));
+                }
+              }
+            }
+
+            const additions = context.payload.pull_request.additions;
+            const deletions = context.payload.pull_request.deletions;
+            const totalChanges = additions + deletions;
+
+            if (totalChanges < 50) allLabels.add('tiny-change');
+            else if (totalChanges < 200) allLabels.add('small-change');
+            else if (totalChanges < 500) allLabels.add('medium-change');
+            else if (totalChanges < 1000) allLabels.add('large-change');
+            else allLabels.add('huge-change');
+
+            const labelsArray = Array.from(allLabels);
+            if (labelsArray.length > 0) {
+              try {
+                await github.rest.issues.addLabels({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: context.payload.pull_request.number,
+                  labels: labelsArray
+                });
+              } catch (error) {
+                console.error('Error adding labels:', error.message);
+              }
+            }
