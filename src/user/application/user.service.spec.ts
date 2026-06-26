@@ -1,0 +1,105 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { UserRole } from '@prisma/client';
+import { UserService } from './user.service';
+import { PrismaService } from '../../infrastructure/database/prisma.service';
+
+const mockPrisma = {
+  user: {
+    findMany: jest.fn(),
+    findFirst: jest.fn(),
+    create: jest.fn(),
+    update: jest.fn(),
+  },
+};
+
+const validInput = {
+  cpf: '000.000.000-00',
+  matricula: 'A001',
+  fullName: 'Alice Test',
+  username: 'alice',
+  email: 'alice@test.com',
+  password: 'SecurePass1!',
+};
+
+describe('UserService', () => {
+  let service: UserService;
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        UserService,
+        { provide: PrismaService, useValue: mockPrisma },
+      ],
+    }).compile();
+    service = module.get<UserService>(UserService);
+  });
+
+  describe('create', () => {
+    it('should hash the password before saving', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.user.create.mockResolvedValue({ id: 1, ...validInput });
+
+      await service.create(validInput);
+
+      const createCall = mockPrisma.user.create.mock.calls[0][0];
+      expect(createCall.data.passwordHash).toBeDefined();
+      expect(createCall.data.passwordHash).not.toBe(validInput.password);
+      expect(createCall.data.password).toBeUndefined();
+    });
+
+    it('should default role to STUDENT', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.user.create.mockResolvedValue({ id: 1 });
+
+      await service.create(validInput);
+
+      const createCall = mockPrisma.user.create.mock.calls[0][0];
+      expect(createCall.data.role).toBe(UserRole.STUDENT);
+    });
+
+    it('should throw ConflictException when email/cpf/username already exists', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({ id: 99 });
+      await expect(service.create(validInput)).rejects.toThrow(ConflictException);
+    });
+  });
+
+  describe('findOne', () => {
+    it('should throw NotFoundException when user not found', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+      await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('update', () => {
+    it('should re-hash password when it is updated', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+
+      await service.update(1, { password: 'NewPass1!' });
+
+      const updateCall = mockPrisma.user.update.mock.calls[0][0];
+      expect(updateCall.data.passwordHash).toBeDefined();
+    });
+
+    it('should not include password in update data', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+
+      await service.update(1, { fullName: 'Alice Updated' });
+
+      const updateCall = mockPrisma.user.update.mock.calls[0][0];
+      expect(updateCall.data.password).toBeUndefined();
+      expect(updateCall.data.passwordHash).toBeUndefined();
+    });
+  });
+
+  describe('remove', () => {
+    it('should soft-delete the user', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+      expect(await service.remove(1)).toBe(true);
+    });
+  });
+});
