@@ -54,4 +54,6 @@ export class CreatePublicationInput {
 }
 
 @InputType()
-export class UpdatePublicationInput extends PartialType(CreatePublicationInput) {}
+export class UpdatePublicationInput extends PartialType(
+  CreatePublicationInput,
+) {}

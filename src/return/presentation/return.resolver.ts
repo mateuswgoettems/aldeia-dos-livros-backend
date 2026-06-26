@@ -20,7 +20,9 @@ export class ReturnResolver {
 
   @Query(() => ReturnObject)
   @Roles('OPERATOR')
-  bookReturn(@Args('id', { type: () => Int }) id: number): Promise<ReturnObject> {
+  bookReturn(
+    @Args('id', { type: () => Int }) id: number,
+  ): Promise<ReturnObject> {
     return this.service.findOne(id);
   }
 

@@ -1,7 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CopyStatus } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { CreateCopyInput, UpdateCopyInput } from '../presentation/graphql/copy.input';
+import {
+  CreateCopyInput,
+  UpdateCopyInput,
+} from '../presentation/graphql/copy.input';
 
 @Injectable()
 export class CopyService {

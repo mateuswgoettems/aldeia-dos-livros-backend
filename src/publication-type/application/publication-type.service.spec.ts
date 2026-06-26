@@ -52,7 +52,9 @@ describe('PublicationTypeService', () => {
     const result = await service.remove(1);
     expect(result).toBe(true);
     expect(mockPrisma.publicationType.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ deletedAt: expect.any(Date) }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ deletedAt: expect.any(Date) }),
+      }),
     );
   });
 });
