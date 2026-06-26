@@ -43,6 +43,7 @@ describe('toPublicationObject', () => {
     isbn: null,
     publisher: null,
     edition: null,
+    coverUrl: null,
     publicationTypeId: 1,
     createdAt: now,
     updatedAt: now,

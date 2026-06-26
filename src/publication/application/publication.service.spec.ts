@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { NotFoundException } from '@nestjs/common';
 import { PublicationService } from './publication.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { StorageService } from '../../storage/storage.service';
 
 const mockPrisma = {
   publication: {
@@ -9,7 +10,9 @@ const mockPrisma = {
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    count: jest.fn(),
   },
+  $transaction: jest.fn(),
 };
 
 const mockPublication = {
@@ -21,8 +24,17 @@ const mockPublication = {
   authors: [],
 };
 
+const mockStorageService = {
+  generatePresignedPutUrl: jest.fn(),
+  deleteObject: jest.fn(),
+  extractKeyFromUrl: jest.fn(),
+  buildPublicUrl: jest.fn(),
+};
+
 describe('PublicationService', () => {
   let service: PublicationService;
+  let prisma: typeof mockPrisma;
+  let storageService: typeof mockStorageService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
@@ -30,14 +42,39 @@ describe('PublicationService', () => {
       providers: [
         PublicationService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: StorageService, useValue: mockStorageService },
       ],
     }).compile();
     service = module.get<PublicationService>(PublicationService);
+    prisma = module.get(PrismaService);
+    storageService = module.get(StorageService);
   });
 
   it('findAll returns list of publications', async () => {
     mockPrisma.publication.findMany.mockResolvedValue([mockPublication]);
-    expect(await service.findAll()).toHaveLength(1);
+    mockPrisma.publication.count.mockResolvedValue(1);
+    mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+      Promise.all(ops),
+    );
+    const result = await service.findAll();
+    expect(result.items).toHaveLength(1);
+  });
+
+  it('returns paginated result with correct totalPages', async () => {
+    const fakePublications = [{ id: 1, title: 'A', deletedAt: null }];
+    mockPrisma.publication.findMany = jest
+      .fn()
+      .mockResolvedValue(fakePublications);
+    mockPrisma.publication.count = jest.fn().mockResolvedValue(25);
+    mockPrisma.$transaction = jest
+      .fn()
+      .mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+
+    const result = await service.findAll({ page: 1, limit: 10 });
+
+    expect(result.total).toBe(25);
+    expect(result.totalPages).toBe(3);
+    expect(result.items).toHaveLength(1);
   });
 
   it('findOne throws NotFoundException when not found', async () => {
@@ -76,5 +113,79 @@ describe('PublicationService', () => {
     mockPrisma.publication.findFirst.mockResolvedValue(mockPublication);
     mockPrisma.publication.update.mockResolvedValue(mockPublication);
     expect(await service.remove(1)).toBe(true);
+  });
+
+  describe('generateCoverUploadUrl', () => {
+    it('returns a presigned URL and deletes old cover if present', async () => {
+      const pub = {
+        id: 1,
+        coverUrl: 'http://example.com/covers/1-old.jpg',
+        deletedAt: null,
+      };
+      prisma.publication.findFirst = jest.fn().mockResolvedValue(pub);
+      storageService.extractKeyFromUrl = jest
+        .fn()
+        .mockReturnValue('covers/1-old.jpg');
+      storageService.deleteObject = jest.fn().mockResolvedValue(undefined);
+      storageService.generatePresignedPutUrl = jest
+        .fn()
+        .mockResolvedValue('https://signed-url');
+
+      const url = await service.generateCoverUploadUrl(1, 'image/jpeg');
+
+      expect(storageService.deleteObject).toHaveBeenCalledWith(
+        'covers/1-old.jpg',
+      );
+      expect(url).toBe('https://signed-url');
+    });
+
+    it('skips delete when publication has no existing cover', async () => {
+      const pub = { id: 2, coverUrl: null, deletedAt: null };
+      prisma.publication.findFirst = jest.fn().mockResolvedValue(pub);
+      storageService.deleteObject = jest.fn();
+      storageService.generatePresignedPutUrl = jest
+        .fn()
+        .mockResolvedValue('https://signed-url');
+
+      await service.generateCoverUploadUrl(2, 'image/png');
+
+      expect(storageService.deleteObject).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('removePublicationCover', () => {
+    it('deletes S3 object and clears coverUrl in DB', async () => {
+      const pub = {
+        id: 1,
+        coverUrl: 'http://example.com/covers/1-ts.jpg',
+        deletedAt: null,
+      };
+      prisma.publication.findFirst = jest.fn().mockResolvedValue(pub);
+      storageService.extractKeyFromUrl = jest
+        .fn()
+        .mockReturnValue('covers/1-ts.jpg');
+      storageService.deleteObject = jest.fn().mockResolvedValue(undefined);
+      prisma.publication.update = jest
+        .fn()
+        .mockResolvedValue({ ...pub, coverUrl: null });
+
+      await service.removePublicationCover(1);
+
+      expect(storageService.deleteObject).toHaveBeenCalledWith(
+        'covers/1-ts.jpg',
+      );
+      expect(prisma.publication.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { coverUrl: null } }),
+      );
+    });
+
+    it('throws NotFoundException if publication has no cover', async () => {
+      const pub = { id: 3, coverUrl: null, deletedAt: null };
+      prisma.publication.findFirst = jest.fn().mockResolvedValue(pub);
+
+      await expect(service.removePublicationCover(3)).rejects.toThrow(
+        'no cover',
+      );
+    });
   });
 });

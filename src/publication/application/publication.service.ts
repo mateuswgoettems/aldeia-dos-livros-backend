@@ -9,10 +9,14 @@ import {
   toPrismaSkipTake,
   toPaginatedResult,
 } from '../../common/pagination/pagination.utils';
+import { StorageService } from '../../storage/storage.service';
 
 @Injectable()
 export class PublicationService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+  ) {}
 
   async findAll(pagination?: PaginationInput) {
     const { skip, take } = toPrismaSkipTake(pagination);
@@ -95,5 +99,41 @@ export class PublicationService {
       data: { deletedAt: new Date() },
     });
     return true;
+  }
+
+  async generateCoverUploadUrl(
+    publicationId: number,
+    contentType: string,
+  ): Promise<string> {
+    const pub = await this.findOne(publicationId);
+
+    if (pub.coverUrl) {
+      const oldKey = this.storage.extractKeyFromUrl(pub.coverUrl);
+      await this.storage.deleteObject(oldKey);
+    }
+
+    const ext = contentType.split('/')[1] ?? 'jpg';
+    const key = `covers/${publicationId}-${Date.now()}.${ext}`;
+    return this.storage.generatePresignedPutUrl(key, contentType);
+  }
+
+  async removePublicationCover(publicationId: number) {
+    const pub = await this.findOne(publicationId);
+
+    if (!pub.coverUrl) {
+      throw new NotFoundException(`Publication #${publicationId} has no cover`);
+    }
+
+    const key = this.storage.extractKeyFromUrl(pub.coverUrl);
+    await this.storage.deleteObject(key);
+
+    return this.prisma.publication.update({
+      where: { id: publicationId },
+      data: { coverUrl: null },
+      include: {
+        publicationType: true,
+        authors: { include: { author: true } },
+      },
+    });
   }
 }
