@@ -18,9 +18,7 @@ export class UserResolver {
 
   @Query(() => UserObject, { nullable: true })
   @UseGuards(GqlAuthGuard)
-  async me(
-    @CurrentUser() currentUser: JwtPayload,
-  ): Promise<UserObject | null> {
+  async me(@CurrentUser() currentUser: JwtPayload): Promise<UserObject | null> {
     if (currentUser.entityType !== 'user') return null;
     return toUserObject(await this.service.findOne(currentUser.sub));
   }
