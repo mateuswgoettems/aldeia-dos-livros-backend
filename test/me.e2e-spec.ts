@@ -86,10 +86,7 @@ describe('Me & MyLoans (e2e)', () => {
   });
 
   it('should reject me query without a token', async () => {
-    const res = await gqlRequest(
-      app.getHttpServer(),
-      `query { me { id } }`,
-    );
+    const res = await gqlRequest(app.getHttpServer(), `query { me { id } }`);
 
     expect(res.body.errors).toBeDefined();
     expect(res.body.errors[0].message).toMatch(/Unauthorized/i);
