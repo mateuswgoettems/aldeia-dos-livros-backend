@@ -165,6 +165,97 @@ describe('Loan & Return (e2e)', () => {
     expect(updatedCopy?.status).toBe(CopyStatus.AVAILABLE);
   });
 
+  it('should list overdue loans', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+
+    await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          operatorId: ${operator!.id}
+          copyId: ${copy.id}
+          userId: ${user.id}
+          expectedReturnDate: "2020-01-01"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `query { overdueLoans { id isOverdue expectedReturnDate } }`,
+      undefined,
+      operatorToken,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.overdueLoans.length).toBeGreaterThan(0);
+    expect(res.body.data.overdueLoans[0].isOverdue).toBe(true);
+  });
+
+  it('should filter loans by ACTIVE status', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+
+    const loanRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          operatorId: ${operator!.id}
+          copyId: ${copy.id}
+          userId: ${user.id}
+          expectedReturnDate: "2026-12-31"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+    const loanId = loanRes.body.data.createLoan.id;
+
+    await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createReturn(input: {
+          loanId: ${loanId}
+          operatorId: ${operator!.id}
+          returnDate: "2026-06-01"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    const activeRes = await gqlRequest(
+      app.getHttpServer(),
+      `query {
+        loans(filter: { status: ACTIVE }) {
+          items { id }
+          total
+        }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    expect(activeRes.body.errors).toBeUndefined();
+    expect(activeRes.body.data.loans.total).toBe(0);
+
+    const returnedRes = await gqlRequest(
+      app.getHttpServer(),
+      `query {
+        loans(filter: { status: RETURNED }) {
+          items { id }
+          total
+        }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    expect(returnedRes.body.errors).toBeUndefined();
+    expect(returnedRes.body.data.loans.total).toBe(1);
+  });
+
   it('should reject duplicate return for the same loan', async () => {
     const { user, operator, copy } = await setupLoanFixture();
 
