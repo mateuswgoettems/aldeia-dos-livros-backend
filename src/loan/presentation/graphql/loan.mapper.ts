@@ -27,6 +27,7 @@ export function toLoanObject(entity: LoanWithRelations): LoanObject {
     operator: entity.operator ? toOperatorObject(entity.operator) : undefined,
     copy: entity.copy ? toCopyObject(entity.copy) : undefined,
     user: entity.user ? toUserObject(entity.user) : undefined,
+    isOverdue: entity.return == null && entity.expectedReturnDate < new Date(),
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
   };
