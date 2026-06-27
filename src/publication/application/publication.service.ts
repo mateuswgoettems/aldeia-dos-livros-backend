@@ -3,9 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   CreatePublicationInput,
+  PublicationFilterInput,
   UpdatePublicationInput,
 } from '../presentation/graphql/publication.input';
 import { PaginationInput } from '../../common/pagination/pagination.input';
@@ -22,11 +24,23 @@ export class PublicationService {
     private readonly storage: StorageService,
   ) {}
 
-  async findAll(pagination?: PaginationInput) {
+  async findAll(pagination?: PaginationInput, filter?: PublicationFilterInput) {
     const { skip, take } = toPrismaSkipTake(pagination);
+    const where: Prisma.PublicationWhereInput = { deletedAt: null };
+
+    if (filter?.title) {
+      where.title = { contains: filter.title, mode: 'insensitive' };
+    }
+    if (filter?.isbn) {
+      where.isbn = { contains: filter.isbn, mode: 'insensitive' };
+    }
+    if (filter?.publicationTypeId !== undefined) {
+      where.publicationTypeId = filter.publicationTypeId;
+    }
+
     const [items, total] = await this.prisma.$transaction([
       this.prisma.publication.findMany({
-        where: { deletedAt: null },
+        where,
         include: {
           publicationType: true,
           authors: { include: { author: true } },
@@ -35,7 +49,7 @@ export class PublicationService {
         skip,
         take,
       }),
-      this.prisma.publication.count({ where: { deletedAt: null } }),
+      this.prisma.publication.count({ where }),
     ]);
     return toPaginatedResult(items, total, pagination);
   }
