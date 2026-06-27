@@ -3,9 +3,12 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CopyStatus } from '@prisma/client';
+import { CopyStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { CreateLoanInput } from '../presentation/graphql/loan.input';
+import {
+  CreateLoanInput,
+  LoanFilterInput,
+} from '../presentation/graphql/loan.input';
 import { PaginationInput } from '../../common/pagination/pagination.input';
 import {
   toPrismaSkipTake,
@@ -16,11 +19,28 @@ import {
 export class LoanService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(pagination?: PaginationInput) {
+  async findAll(pagination?: PaginationInput, filter?: LoanFilterInput) {
     const { skip, take } = toPrismaSkipTake(pagination);
+    const where: Prisma.LoanWhereInput = { deletedAt: null };
+
+    if (filter?.status === 'ACTIVE') {
+      where.return = null;
+    }
+    if (filter?.status === 'RETURNED') {
+      where.return = { isNot: null };
+    }
+    if (filter?.userId !== undefined) {
+      where.userId = filter.userId;
+    }
+    if (filter?.startDate || filter?.endDate) {
+      where.loanDateTime = {};
+      if (filter.startDate) where.loanDateTime.gte = filter.startDate;
+      if (filter.endDate) where.loanDateTime.lte = filter.endDate;
+    }
+
     const [items, total] = await this.prisma.$transaction([
       this.prisma.loan.findMany({
-        where: { deletedAt: null },
+        where,
         include: {
           operator: true,
           copy: { include: { publication: true } },
@@ -31,7 +51,7 @@ export class LoanService {
         skip,
         take,
       }),
-      this.prisma.loan.count({ where: { deletedAt: null } }),
+      this.prisma.loan.count({ where }),
     ]);
     return toPaginatedResult(items, total, pagination);
   }
