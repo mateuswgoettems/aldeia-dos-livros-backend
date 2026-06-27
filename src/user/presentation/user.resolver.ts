@@ -8,11 +8,20 @@ import { toUserObject } from './graphql/user.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtPayload } from '../../auth/domain/auth-payload.interface';
 
 @Resolver(() => UserObject)
 @UseGuards(GqlAuthGuard, RolesGuard)
 export class UserResolver {
   constructor(private readonly service: UserService) {}
+
+  @Query(() => UserObject, { nullable: true })
+  @UseGuards(GqlAuthGuard)
+  async me(@CurrentUser() currentUser: JwtPayload): Promise<UserObject | null> {
+    if (currentUser.entityType !== 'user') return null;
+    return toUserObject(await this.service.findOne(currentUser.sub));
+  }
 
   @Query(() => PaginatedUsersObject)
   @Roles('OPERATOR')
