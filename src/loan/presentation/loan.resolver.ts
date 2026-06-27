@@ -37,9 +37,7 @@ export class LoanResolver {
 
   @Query(() => [LoanObject])
   @UseGuards(GqlAuthGuard)
-  async myLoans(
-    @CurrentUser() currentUser: JwtPayload,
-  ): Promise<LoanObject[]> {
+  async myLoans(@CurrentUser() currentUser: JwtPayload): Promise<LoanObject[]> {
     if (currentUser.entityType !== 'user') return [];
     const loans = await this.service.findByUser(currentUser.sub);
     return loans.map(toLoanObject);
