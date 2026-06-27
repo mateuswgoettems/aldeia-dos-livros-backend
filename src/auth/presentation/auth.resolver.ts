@@ -1,7 +1,12 @@
 import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { UseGuards } from '@nestjs/common';
 import { AuthService } from '../application/auth.service';
 import { AuthToken } from './graphql/auth-token.type';
 import { LoginInput } from './graphql/login.input';
+import { ChangePasswordInput } from './graphql/change-password.input';
+import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtPayload } from '../domain/auth-payload.interface';
 
 @Resolver()
 export class AuthResolver {
@@ -15,5 +20,18 @@ export class AuthResolver {
   @Mutation(() => AuthToken)
   refreshToken(@Args('token') token: string): Promise<AuthToken> {
     return this.authService.refreshToken(token);
+  }
+
+  @Mutation(() => Boolean)
+  @UseGuards(GqlAuthGuard)
+  changePassword(
+    @CurrentUser() currentUser: JwtPayload,
+    @Args('input') input: ChangePasswordInput,
+  ): Promise<boolean> {
+    return this.authService.changePassword(
+      currentUser.sub,
+      currentUser.entityType,
+      input,
+    );
   }
 }

@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { JwtPayload } from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
+import { ChangePasswordInput } from '../presentation/graphql/change-password.input';
 
 @Injectable()
 export class AuthService {
@@ -35,6 +36,52 @@ export class AuthService {
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
+  }
+
+  async changePassword(
+    userId: number,
+    entityType: string,
+    input: ChangePasswordInput,
+  ): Promise<boolean> {
+    const { currentPassword, newPassword } = input;
+
+    let storedHash: string;
+
+    if (entityType === 'user') {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId, deletedAt: null },
+      });
+      if (!user) throw new UnauthorizedException('Invalid current password');
+      storedHash = user.passwordHash;
+    } else {
+      const operator = await this.prisma.operator.findUnique({
+        where: { id: userId, deletedAt: null },
+      });
+      if (!operator) throw new UnauthorizedException('Invalid current password');
+      storedHash = operator.passwordHash;
+    }
+
+    const isValid = await bcrypt.compare(currentPassword, storedHash);
+    if (!isValid) {
+      throw new UnauthorizedException('Invalid current password');
+    }
+
+    const salt = await bcrypt.genSalt();
+    const passwordHash = await bcrypt.hash(newPassword, salt);
+
+    if (entityType === 'user') {
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { passwordHash, salt },
+      });
+    } else {
+      await this.prisma.operator.update({
+        where: { id: userId },
+        data: { passwordHash, salt },
+      });
+    }
+
+    return true;
   }
 
   async validatePayload(payload: JwtPayload): Promise<JwtPayload | null> {
