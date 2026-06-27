@@ -32,6 +32,9 @@ export class LoanObject {
   @Field(() => UserObject, { nullable: true })
   user?: UserObject;
 
+  @Field(() => Boolean)
+  isOverdue: boolean;
+
   @Field()
   createdAt: Date;
 

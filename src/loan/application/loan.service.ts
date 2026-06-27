@@ -25,6 +25,7 @@ export class LoanService {
           operator: true,
           copy: { include: { publication: true } },
           user: true,
+          return: true,
         },
         orderBy: { loanDateTime: 'desc' },
         skip,
@@ -82,6 +83,23 @@ export class LoanService {
     ]);
 
     return loan;
+  }
+
+  findOverdue() {
+    return this.prisma.loan.findMany({
+      where: {
+        deletedAt: null,
+        expectedReturnDate: { lt: new Date() },
+        return: null,
+      },
+      include: {
+        operator: true,
+        copy: { include: { publication: true } },
+        user: true,
+        return: true,
+      },
+      orderBy: { expectedReturnDate: 'asc' },
+    });
   }
 
   async remove(id: number) {
