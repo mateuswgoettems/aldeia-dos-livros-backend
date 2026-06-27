@@ -100,7 +100,7 @@ describe('User (e2e)', () => {
   it('does not expose passwordHash or salt on the GraphQL type', async () => {
     const res = await gqlRequest(
       app.getHttpServer(),
-      `query { users { id passwordHash } }`,
+      `query { users { items { id passwordHash } } }`,
       undefined,
       operatorToken,
     );

@@ -52,8 +52,9 @@ import { ReturnModule } from './return/return.module';
       inject: [RedisService],
       // Reuse the single ioredis connection managed by RedisModule instead of
       // opening a second one just for the cache.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       useFactory: (redis: RedisService) => ({
-        store: redisInsStore(redis, { ttl: 30_000 }),
+        store: redisInsStore(redis, { ttl: 30_000 }) as any,
       }),
     }),
 

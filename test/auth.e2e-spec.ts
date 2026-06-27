@@ -71,7 +71,10 @@ describe('Auth (e2e)', () => {
   });
 
   it('should reject access to protected query without token', async () => {
-    const res = await gqlRequest(app.getHttpServer(), `query { users { id } }`);
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `query { users { items { id } } }`,
+    );
 
     expect(res.body.errors).toBeDefined();
     expect(res.body.errors[0].message).toMatch(/Unauthorized/i);
