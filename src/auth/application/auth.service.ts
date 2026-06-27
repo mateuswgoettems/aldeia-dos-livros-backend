@@ -57,7 +57,8 @@ export class AuthService {
       const operator = await this.prisma.operator.findUnique({
         where: { id: userId, deletedAt: null },
       });
-      if (!operator) throw new UnauthorizedException('Invalid current password');
+      if (!operator)
+        throw new UnauthorizedException('Invalid current password');
       storedHash = operator.passwordHash;
     }
 
