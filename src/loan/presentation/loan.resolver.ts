@@ -8,6 +8,8 @@ import { toLoanObject } from './graphql/loan.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtPayload } from '../../auth/domain/auth-payload.interface';
 
 @Resolver(() => LoanObject)
 @UseGuards(GqlAuthGuard, RolesGuard)
@@ -30,6 +32,14 @@ export class LoanResolver {
   @Roles('OPERATOR')
   async overdueLoans(): Promise<LoanObject[]> {
     const loans = await this.service.findOverdue();
+    return loans.map(toLoanObject);
+  }
+
+  @Query(() => [LoanObject])
+  @UseGuards(GqlAuthGuard)
+  async myLoans(@CurrentUser() currentUser: JwtPayload): Promise<LoanObject[]> {
+    if (currentUser.entityType !== 'user') return [];
+    const loans = await this.service.findByUser(currentUser.sub);
     return loans.map(toLoanObject);
   }
 

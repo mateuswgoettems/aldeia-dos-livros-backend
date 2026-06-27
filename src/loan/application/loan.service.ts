@@ -122,6 +122,18 @@ export class LoanService {
     });
   }
 
+  async findByUser(userId: number) {
+    return this.prisma.loan.findMany({
+      where: { userId, deletedAt: null },
+      include: {
+        operator: true,
+        copy: { include: { publication: true } },
+        user: true,
+      },
+      orderBy: { loanDateTime: 'desc' },
+    });
+  }
+
   async remove(id: number) {
     await this.findOne(id);
     await this.prisma.loan.update({
