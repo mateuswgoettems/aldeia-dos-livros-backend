@@ -7,6 +7,7 @@ import {
 } from './graphql/publication.type';
 import {
   CreatePublicationInput,
+  PublicationFilterInput,
   UpdatePublicationInput,
 } from './graphql/publication.input';
 import { PaginationInput } from '../../common/pagination/pagination.input';
@@ -24,8 +25,10 @@ export class PublicationResolver {
   async publications(
     @Args('pagination', { type: () => PaginationInput, nullable: true })
     pagination?: PaginationInput,
+    @Args('filter', { type: () => PublicationFilterInput, nullable: true })
+    filter?: PublicationFilterInput,
   ): Promise<PaginatedPublicationsObject> {
-    const result = await this.service.findAll(pagination);
+    const result = await this.service.findAll(pagination, filter);
     return { ...result, items: result.items.map(toPublicationObject) };
   }
 

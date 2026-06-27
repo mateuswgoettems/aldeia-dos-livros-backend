@@ -10,6 +10,23 @@ import {
 import { AuthorRole } from '@prisma/client';
 
 @InputType()
+export class PublicationFilterInput {
+  @Field({ nullable: true })
+  @IsOptional()
+  @MaxLength(100)
+  title?: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  isbn?: string;
+
+  @Field(() => Int, { nullable: true })
+  @IsOptional()
+  @IsInt()
+  publicationTypeId?: number;
+}
+
+@InputType()
 export class AuthorPublicationInput {
   @Field(() => Int)
   authorId: number;
