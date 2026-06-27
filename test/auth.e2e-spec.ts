@@ -5,6 +5,7 @@ import { gqlRequest } from './helpers/graphql.helper';
 import {
   cleanDatabase,
   seedOperator,
+  seedUser,
   prismaTest,
 } from './helpers/prisma-test.helper';
 
@@ -74,6 +75,79 @@ describe('Auth (e2e)', () => {
     const res = await gqlRequest(
       app.getHttpServer(),
       `query { users { items { id } } }`,
+    );
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors[0].message).toMatch(/Unauthorized/i);
+  });
+
+  it('should change password successfully', async () => {
+    await seedOperator({ email: 'op@e2e.com', password: 'SecurePass1!' });
+
+    const loginRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "op@e2e.com", password: "SecurePass1!" }) {
+          accessToken
+        }
+      }`,
+    );
+    const token = loginRes.body.data.login.accessToken;
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        changePassword(input: {
+          currentPassword: "SecurePass1!"
+          newPassword: "NewSecure2@"
+        })
+      }`,
+      undefined,
+      token,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.changePassword).toBe(true);
+  });
+
+  it('should reject changePassword with wrong current password', async () => {
+    await seedUser({ email: 'u@e2e.com', password: 'SecurePass1!' });
+
+    const loginRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "u@e2e.com", password: "SecurePass1!" }) {
+          accessToken
+        }
+      }`,
+    );
+    const token = loginRes.body.data.login.accessToken;
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        changePassword(input: {
+          currentPassword: "WrongPass1!"
+          newPassword: "NewSecure2@"
+        })
+      }`,
+      undefined,
+      token,
+    );
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors[0].message).toMatch(/Invalid current password/i);
+  });
+
+  it('should reject changePassword without a token', async () => {
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        changePassword(input: {
+          currentPassword: "SecurePass1!"
+          newPassword: "NewSecure2@"
+        })
+      }`,
     );
 
     expect(res.body.errors).toBeDefined();
