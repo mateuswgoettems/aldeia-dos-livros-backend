@@ -5,7 +5,10 @@ import {
 } from '@nestjs/common';
 import { CopyStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { CreateLoanInput, LoanFilterInput } from '../presentation/graphql/loan.input';
+import {
+  CreateLoanInput,
+  LoanFilterInput,
+} from '../presentation/graphql/loan.input';
 import { PaginationInput } from '../../common/pagination/pagination.input';
 import {
   toPrismaSkipTake,
