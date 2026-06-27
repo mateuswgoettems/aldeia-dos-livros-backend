@@ -24,6 +24,13 @@ export class LoanResolver {
     return { ...result, items: result.items.map(toLoanObject) };
   }
 
+  @Query(() => [LoanObject])
+  @Roles('OPERATOR')
+  async overdueLoans(): Promise<LoanObject[]> {
+    const loans = await this.service.findOverdue();
+    return loans.map(toLoanObject);
+  }
+
   @Query(() => LoanObject)
   @Roles('OPERATOR')
   async loan(@Args('id', { type: () => Int }) id: number): Promise<LoanObject> {
