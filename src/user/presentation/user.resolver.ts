@@ -54,6 +54,15 @@ export class UserResolver {
     return toUserObject(await this.service.update(id, input));
   }
 
+  @Mutation(() => UserObject)
+  @Roles('OPERATOR')
+  async setUserActive(
+    @Args('id', { type: () => Int }) id: number,
+    @Args('active') active: boolean,
+  ): Promise<UserObject> {
+    return toUserObject(await this.service.setActive(id, active));
+  }
+
   @Mutation(() => Boolean)
   @Roles('OPERATOR')
   removeUser(@Args('id', { type: () => Int }) id: number): Promise<boolean> {

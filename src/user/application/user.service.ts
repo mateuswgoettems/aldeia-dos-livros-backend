@@ -85,6 +85,11 @@ export class UserService {
     return this.prisma.user.update({ where: { id }, data: updateData });
   }
 
+  async setActive(id: number, active: boolean) {
+    await this.findOne(id);
+    return this.prisma.user.update({ where: { id }, data: { active } });
+  }
+
   async remove(id: number) {
     await this.findOne(id);
     await this.prisma.user.update({
