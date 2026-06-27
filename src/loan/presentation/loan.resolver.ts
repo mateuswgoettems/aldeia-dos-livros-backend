@@ -2,7 +2,7 @@ import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { LoanService } from '../application/loan.service';
 import { LoanObject, PaginatedLoansObject } from './graphql/loan.type';
-import { CreateLoanInput } from './graphql/loan.input';
+import { CreateLoanInput, LoanFilterInput } from './graphql/loan.input';
 import { PaginationInput } from '../../common/pagination/pagination.input';
 import { toLoanObject } from './graphql/loan.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
@@ -19,8 +19,10 @@ export class LoanResolver {
   async loans(
     @Args('pagination', { type: () => PaginationInput, nullable: true })
     pagination?: PaginationInput,
+    @Args('filter', { type: () => LoanFilterInput, nullable: true })
+    filter?: LoanFilterInput,
   ): Promise<PaginatedLoansObject> {
-    const result = await this.service.findAll(pagination);
+    const result = await this.service.findAll(pagination, filter);
     return { ...result, items: result.items.map(toLoanObject) };
   }
 
