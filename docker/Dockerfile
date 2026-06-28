@@ -6,7 +6,9 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 
 # ---- Builder ----
 FROM base AS builder
+RUN apk add --no-cache python3 make g++
 RUN corepack enable && yarn install --immutable
+RUN npm rebuild bcrypt
 COPY . .
 RUN npx prisma generate
 RUN yarn build
