@@ -116,10 +116,7 @@ jobs:
         run: cp .env.test.example .env.test
 
       - name: Push schema to test database
-        run: npx prisma db push --accept-data-loss
-        env:
-          DATABASE_URL: postgresql://nestjs:secret@localhost:5432/aldeia_dos_livros_test
-          DIRECT_URL: postgresql://nestjs:secret@localhost:5432/aldeia_dos_livros_test
+        run: DATABASE_URL="postgresql://nestjs:secret@localhost:5432/aldeia_dos_livros_test" DIRECT_URL="postgresql://nestjs:secret@localhost:5432/aldeia_dos_livros_test" npx prisma db push --accept-data-loss --skip-generate
 
       - name: Run E2E tests
         run: yarn test:e2e
