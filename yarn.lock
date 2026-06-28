@@ -4327,9 +4327,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"aldeia-dos-livros-backend@workspace:.":
+"aldeia-dos-livros-api@workspace:.":
   version: 0.0.0-use.local
-  resolution: "aldeia-dos-livros-backend@workspace:."
+  resolution: "aldeia-dos-livros-api@workspace:."
   dependencies:
     "@apollo/server": "npm:^4.11.0"
     "@aws-sdk/client-s3": "npm:^3.1075.0"
