@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import * as bcrypt from 'bcrypt';
+import { hashSync } from '@node-rs/bcrypt';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { UserRole } from '@prisma/client';
@@ -40,7 +40,7 @@ describe('AuthService', () => {
   });
 
   describe('login', () => {
-    const passwordHash = bcrypt.hashSync('password123', 10);
+    const passwordHash = hashSync('password123', 10);
 
     it('should return tokens when user credentials are valid', async () => {
       mockPrisma.user.findUnique.mockResolvedValue({

@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
+import { hash } from '@node-rs/bcrypt';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
@@ -41,8 +41,8 @@ export class OperatorService {
     });
     if (exists) throw new ConflictException('Email or username already in use');
 
-    const salt = await bcrypt.genSalt();
-    const passwordHash = await bcrypt.hash(password, salt);
+    const passwordHash = await hash(password, 10);
+    const salt = passwordHash.substring(0, 29);
 
     return this.prisma.operator.create({
       data: { ...data, passwordHash, salt },
@@ -55,9 +55,9 @@ export class OperatorService {
 
     const updateData: Prisma.OperatorUpdateInput = { ...data };
     if (password) {
-      const salt = await bcrypt.genSalt();
-      updateData.passwordHash = await bcrypt.hash(password, salt);
-      updateData.salt = salt;
+      const passwordHash = await hash(password, 10);
+      updateData.passwordHash = passwordHash;
+      updateData.salt = passwordHash.substring(0, 29);
     }
 
     return this.prisma.operator.update({ where: { id }, data: updateData });
