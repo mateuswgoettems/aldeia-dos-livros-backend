@@ -1,11 +1,16 @@
-import './infrastructure/telemetry/tracing';
+import './observability';
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { shutdownAll } from './observability';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: false });
+
+  const pino = app.get(Logger);
+  app.useLogger(pino);
 
   app.enableCors();
 
@@ -17,10 +22,42 @@ async function bootstrap() {
     }),
   );
 
+  ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach((sig) =>
+    process.on(
+      sig as NodeJS.Signals,
+      () =>
+        void gracefulShutdown(app, shutdownAll, pino, sig).finally(() =>
+          process.exit(0),
+        ),
+    ),
+  );
+
+  process.on('uncaughtException', (err) => {
+    pino.error(err, 'Uncaught exception');
+    void app.close().finally(() => process.exit(1));
+  });
+
+  process.on('unhandledRejection', (reason) => {
+    pino.error({ reason }, 'Unhandled promise rejection');
+    void app.close().finally(() => process.exit(1));
+  });
+
   const configService = app.get(ConfigService);
   const port = configService.get<number>('PORT', 3000);
 
-  await app.listen(port);
+  await app.listen(port, '0.0.0.0');
+  pino.log(`Aldeia dos Livros API listening on port ${port}`);
 }
 
-bootstrap();
+async function gracefulShutdown(
+  app: { close(): Promise<void> },
+  shutdownObs: () => Promise<void>,
+  logger: Logger,
+  signal: string,
+): Promise<void> {
+  logger.log(`Received ${signal}, shutting down gracefully`);
+  await app.close();
+  await shutdownObs();
+}
+
+void bootstrap();
