@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
+import { hash } from '@node-rs/bcrypt';
 
 const prisma = new PrismaClient();
 
@@ -15,8 +15,8 @@ async function main() {
     );
   }
 
-  const salt = await bcrypt.genSalt();
-  const passwordHash = await bcrypt.hash(password, salt);
+  const passwordHash = await hash(password, 10);
+  const salt = passwordHash.substring(0, 29);
 
   const operator = await prisma.operator.upsert({
     where: { email },
