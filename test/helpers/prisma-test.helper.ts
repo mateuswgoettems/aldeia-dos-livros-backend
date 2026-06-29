@@ -1,5 +1,5 @@
 import { PrismaClient } from '@prisma/client';
-import * as bcrypt from 'bcrypt';
+import { hash } from '@node-rs/bcrypt';
 
 export const prismaTest = new PrismaClient({
   datasources: { db: { url: process.env.DATABASE_URL } },
@@ -28,8 +28,8 @@ export async function seedOperator(
   }>,
 ) {
   const password = override?.password ?? 'SecurePass1!';
-  const salt = await bcrypt.genSalt();
-  const passwordHash = await bcrypt.hash(password, salt);
+  const passwordHash = await hash(password, 10);
+  const salt = passwordHash.substring(0, 29);
 
   return prismaTest.operator.create({
     data: {
@@ -49,8 +49,8 @@ export async function seedUser(
   }>,
 ) {
   const password = override?.password ?? 'SecurePass1!';
-  const salt = await bcrypt.genSalt();
-  const passwordHash = await bcrypt.hash(password, salt);
+  const passwordHash = await hash(password, 10);
+  const salt = passwordHash.substring(0, 29);
 
   return prismaTest.user.create({
     data: {
