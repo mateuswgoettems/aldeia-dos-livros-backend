@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { CacheModule } from '@nestjs/cache-manager';
+import { LoggerModule } from 'nestjs-pino';
 import { join } from 'path';
 import { redisInsStore } from 'cache-manager-ioredis-yet';
 import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
+import { trace, context } from '@opentelemetry/api';
 
 import { PrismaModule } from './infrastructure/database/prisma.module';
 import { RedisModule } from './infrastructure/cache/redis.module';
@@ -25,6 +27,42 @@ import { ReturnModule } from './return/return.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+
+    LoggerModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: (config: ConfigService) => ({
+        pinoHttp: {
+          level: config.get<string>('LOG_LEVEL', 'info'),
+          base: {
+            service: config.get<string>('APP_NAME', 'aldeia-dos-livros'),
+            version: config.get<string>('API_VERSION', 'v0.0.1'),
+          },
+          mixin() {
+            const span = trace.getSpan(context.active());
+            return { traceId: span?.spanContext().traceId };
+          },
+          autoLogging: {
+            ignore: (req: { url?: string }) =>
+              req.url === '/health' || req.url === '/metrics',
+          },
+          serializers: {
+            req: (req: {
+              method: string;
+              url: string;
+              headers: Record<string, string>;
+            }) => ({
+              method: req.method,
+              path: req.url,
+              host: req.headers.host,
+            }),
+            res: (res: { statusCode: number }) => ({
+              statusCode: res.statusCode,
+            }),
+          },
+        },
+      }),
+      inject: [ConfigService],
+    }),
 
     GraphQLModule.forRoot<ApolloDriverConfig>({
       driver: ApolloDriver,
