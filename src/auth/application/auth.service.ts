@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import * as bcrypt from 'bcrypt';
+import { verify } from '@node-rs/bcrypt';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { JwtPayload } from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
@@ -18,7 +18,7 @@ export class AuthService {
   async login(email: string, password: string): Promise<AuthToken> {
     const { payload, passwordHash } = await this.resolveCredentials(email);
 
-    const isValid = await bcrypt.compare(password, passwordHash);
+    const isValid = await verify(password, passwordHash);
     if (!isValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
