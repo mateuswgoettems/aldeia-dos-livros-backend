@@ -23,6 +23,7 @@ import { StorageModule } from './storage/storage.module';
 import { CopyModule } from './copy/copy.module';
 import { LoanModule } from './loan/loan.module';
 import { ReturnModule } from './return/return.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -108,6 +109,7 @@ import { ReturnModule } from './return/return.module';
     CopyModule,
     LoanModule,
     ReturnModule,
+    HealthModule,
   ],
 })
 export class AppModule {}
