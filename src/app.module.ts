@@ -70,6 +70,7 @@ import { HealthModule } from './health/health.module';
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
       playground: process.env.NODE_ENV !== 'production',
+      introspection: process.env.GRAPHQL_INTROSPECTION === 'true',
       context: ({ req }: { req: Request }) => ({ req }),
     }),
 
