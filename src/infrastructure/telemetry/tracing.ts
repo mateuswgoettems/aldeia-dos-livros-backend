@@ -5,24 +5,28 @@ import { OTLPMetricExporter } from '@opentelemetry/exporter-metrics-otlp-http';
 import { PeriodicExportingMetricReader } from '@opentelemetry/sdk-metrics';
 import { Resource } from '@opentelemetry/resources';
 
-const sdk = new NodeSDK({
-  resource: new Resource({
-    'service.name': process.env.OTEL_SERVICE_NAME ?? 'aldeia-dos-livros',
-    'service.version': '1.0.0',
-  }),
-  traceExporter: new OTLPTraceExporter(),
-  metricReader: new PeriodicExportingMetricReader({
-    exporter: new OTLPMetricExporter(),
-  }),
-  instrumentations: [
-    getNodeAutoInstrumentations({
-      '@opentelemetry/instrumentation-fs': { enabled: false },
+const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+
+if (otlpEndpoint) {
+  const sdk = new NodeSDK({
+    resource: new Resource({
+      'service.name': process.env.OTEL_SERVICE_NAME ?? 'aldeia-dos-livros',
+      'service.version': '1.0.0',
     }),
-  ],
-});
+    traceExporter: new OTLPTraceExporter(),
+    metricReader: new PeriodicExportingMetricReader({
+      exporter: new OTLPMetricExporter(),
+    }),
+    instrumentations: [
+      getNodeAutoInstrumentations({
+        '@opentelemetry/instrumentation-fs': { enabled: false },
+      }),
+    ],
+  });
 
-sdk.start();
+  sdk.start();
 
-process.on('SIGTERM', () => {
-  sdk.shutdown().catch(console.error);
-});
+  process.on('SIGTERM', () => {
+    sdk.shutdown().catch(console.error);
+  });
+}
