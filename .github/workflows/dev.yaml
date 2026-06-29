@@ -123,6 +123,9 @@ jobs:
 
       - name: Run E2E tests
         run: yarn test:e2e
+        env:
+          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
 
   build-amd64:
     runs-on: ubuntu-latest
