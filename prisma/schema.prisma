@@ -6,6 +6,7 @@ generator client {
 datasource db {
   provider  = "postgresql"
   url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 enum UserRole {
@@ -28,28 +29,28 @@ enum AuthorRole {
 }
 
 model User {
-  id                Int        @id @default(autoincrement())
-  cpf               String     @unique @db.VarChar(14)
-  matricula         String     @unique @db.VarChar(10)
-  active            Boolean    @default(true)
-  fullName          String     @db.VarChar(60)
-  username          String     @unique @db.VarChar(20)
-  email             String     @unique @db.VarChar(80)
-  passwordHash      String     @db.VarChar(64)
+  id                Int       @id @default(autoincrement())
+  cpf               String    @unique @db.VarChar(14)
+  matricula         String    @unique @db.VarChar(10)
+  active            Boolean   @default(true)
+  fullName          String    @db.VarChar(60)
+  username          String    @unique @db.VarChar(20)
+  email             String    @unique @db.VarChar(80)
+  passwordHash      String    @db.VarChar(64)
   salt              String
-  role              UserRole   @default(STUDENT)
-  profession        String?    @db.VarChar(50)
-  gender            String?    @db.VarChar(2)
-  streetAddress     String?    @db.VarChar(50)
+  role              UserRole  @default(STUDENT)
+  profession        String?   @db.VarChar(50)
+  gender            String?   @db.VarChar(2)
+  streetAddress     String?   @db.VarChar(50)
   addressNumber     Int?
-  neighborhood      String?    @db.VarChar(30)
-  uf                String?    @db.VarChar(2)
-  phone             String?    @db.VarChar(13)
-  confirmationToken String?    @db.VarChar(64)
-  recoverToken      String?    @db.VarChar(64)
+  neighborhood      String?   @db.VarChar(30)
+  uf                String?   @db.VarChar(2)
+  phone             String?   @db.VarChar(13)
+  confirmationToken String?   @db.VarChar(64)
+  recoverToken      String?   @db.VarChar(64)
   loans             Loan[]
-  createdAt         DateTime   @default(now())
-  updatedAt         DateTime   @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
   deletedAt         DateTime?
 
   @@index([email])
@@ -59,18 +60,18 @@ model User {
 }
 
 model Operator {
-  id                Int      @id @default(autoincrement())
-  email             String   @unique @db.VarChar(80)
-  username          String   @unique @db.VarChar(20)
-  fullName          String   @db.VarChar(60)
-  passwordHash      String   @db.VarChar(64)
+  id                Int       @id @default(autoincrement())
+  email             String    @unique @db.VarChar(80)
+  username          String    @unique @db.VarChar(20)
+  fullName          String    @db.VarChar(60)
+  passwordHash      String    @db.VarChar(64)
   salt              String
-  confirmationToken String?  @db.VarChar(64)
-  recoverToken      String?  @db.VarChar(64)
+  confirmationToken String?   @db.VarChar(64)
+  recoverToken      String?   @db.VarChar(64)
   loans             Loan[]
   returns           Return[]
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
   deletedAt         DateTime?
 
   @@index([email])
@@ -147,18 +148,18 @@ model Copy {
 }
 
 model Loan {
-  id                 Int      @id @default(autoincrement())
+  id                 Int       @id @default(autoincrement())
   loanDateTime       DateTime
-  expectedReturnDate DateTime @db.Date
+  expectedReturnDate DateTime  @db.Date
   operatorId         Int
   copyId             Int
   userId             Int
-  operator           Operator @relation(fields: [operatorId], references: [id])
-  copy               Copy     @relation(fields: [copyId], references: [id])
-  user               User     @relation(fields: [userId], references: [id])
+  operator           Operator  @relation(fields: [operatorId], references: [id])
+  copy               Copy      @relation(fields: [copyId], references: [id])
+  user               User      @relation(fields: [userId], references: [id])
   return             Return?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
   deletedAt          DateTime?
 
   @@index([operatorId])
@@ -169,16 +170,16 @@ model Loan {
 }
 
 model Return {
-  id           Int      @id @default(autoincrement())
-  returnDate   DateTime @db.Date
-  returnTime   DateTime
-  loanId       Int      @unique
-  operatorId   Int
-  loan         Loan     @relation(fields: [loanId], references: [id])
-  operator     Operator @relation(fields: [operatorId], references: [id])
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  deletedAt    DateTime?
+  id         Int       @id @default(autoincrement())
+  returnDate DateTime  @db.Date
+  returnTime DateTime
+  loanId     Int       @unique
+  operatorId Int
+  loan       Loan      @relation(fields: [loanId], references: [id])
+  operator   Operator  @relation(fields: [operatorId], references: [id])
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
 
   @@index([operatorId])
   @@index([returnDate])
