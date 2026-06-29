@@ -285,6 +285,7 @@ jobs:
         run: |
           echo "ENVIRONMENT=dev" >> $GITHUB_ENV
           echo "APP_NAME=$(cat package.json | jq -r .name)" >> $GITHUB_ENV
+          echo "CHART_NAME=api" >> $GITHUB_ENV
           echo "COMMIT_MSG=$(git log -1 --format=%s)" >> $GITHUB_ENV
 
       - name: Configure AWS credentials
@@ -332,17 +333,17 @@ jobs:
       - name: Update image repository
         uses: mikefarah/yq@v4.44.3
         with:
-          cmd: yq -i '.image.repository = env(REPOSITORY_URI)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.APP_NAME }}/values.yaml
+          cmd: yq -i '.image.repository = env(REPOSITORY_URI)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.CHART_NAME }}/values.yaml
 
       - name: Update image tag
         uses: mikefarah/yq@v4.44.3
         with:
-          cmd: yq -i '.image.tag = "dev-${{ needs.build-amd64.outputs.short-sha }}"' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.APP_NAME }}/values.yaml
+          cmd: yq -i '.image.tag = "dev-${{ needs.build-amd64.outputs.short-sha }}"' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.CHART_NAME }}/values.yaml
 
       - name: Update service port
         uses: mikefarah/yq@v4.44.3
         with:
-          cmd: yq -i '.service.port = env(CONTAINER_PORT)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.APP_NAME }}/values.yaml
+          cmd: yq -i '.service.port = env(CONTAINER_PORT)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.CHART_NAME }}/values.yaml
 
       - name: Commit and push
         uses: EndBug/add-and-commit@v9.1.3
