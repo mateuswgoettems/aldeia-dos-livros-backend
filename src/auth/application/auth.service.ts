@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { verify } from '@node-rs/bcrypt';
+import { verify, hash } from '@node-rs/bcrypt';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { JwtPayload } from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
@@ -62,13 +62,13 @@ export class AuthService {
       storedHash = operator.passwordHash;
     }
 
-    const isValid = await bcrypt.compare(currentPassword, storedHash);
+    const isValid = await verify(currentPassword, storedHash);
     if (!isValid) {
       throw new UnauthorizedException('Invalid current password');
     }
 
-    const salt = await bcrypt.genSalt();
-    const passwordHash = await bcrypt.hash(newPassword, salt);
+    const passwordHash = await hash(newPassword, 10);
+    const salt = passwordHash.substring(0, 29);
 
     if (entityType === 'user') {
       await this.prisma.user.update({
