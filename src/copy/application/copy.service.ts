@@ -10,9 +10,13 @@ import {
 export class CopyService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(status?: CopyStatus) {
+  findAll(status?: CopyStatus, publicationId?: number) {
     return this.prisma.copy.findMany({
-      where: { deletedAt: null, ...(status ? { status } : {}) },
+      where: {
+        deletedAt: null,
+        ...(status ? { status } : {}),
+        ...(publicationId ? { publicationId } : {}),
+      },
       include: { publication: true },
       orderBy: { id: 'asc' },
     });
