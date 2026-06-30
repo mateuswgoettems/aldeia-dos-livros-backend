@@ -18,8 +18,10 @@ export class CopyResolver {
   async copies(
     @Args('status', { type: () => CopyStatus, nullable: true })
     status?: CopyStatus,
+    @Args('publicationId', { type: () => Int, nullable: true })
+    publicationId?: number,
   ): Promise<CopyObject[]> {
-    const copies = await this.service.findAll(status);
+    const copies = await this.service.findAll(status, publicationId);
     return copies.map(toCopyObject);
   }
 
