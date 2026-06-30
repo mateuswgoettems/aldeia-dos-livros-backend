@@ -1,9 +1,12 @@
 import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
-import { CopyStatus } from '@prisma/client';
 import { CopyService } from '../application/copy.service';
 import { CopyObject } from './graphql/copy.type';
-import { CreateCopyInput, UpdateCopyInput } from './graphql/copy.input';
+import {
+  CreateCopyInput,
+  UpdateCopyInput,
+  CopyFilterInput,
+} from './graphql/copy.input';
 import { toCopyObject } from './graphql/copy.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -16,12 +19,13 @@ export class CopyResolver {
 
   @Query(() => [CopyObject])
   async copies(
-    @Args('status', { type: () => CopyStatus, nullable: true })
-    status?: CopyStatus,
-    @Args('publicationId', { type: () => Int, nullable: true })
-    publicationId?: number,
+    @Args('filter', { type: () => CopyFilterInput, nullable: true })
+    filter?: CopyFilterInput,
   ): Promise<CopyObject[]> {
-    const copies = await this.service.findAll(status, publicationId);
+    const copies = await this.service.findAll(
+      filter?.status,
+      filter?.publicationId,
+    );
     return copies.map(toCopyObject);
   }
 
