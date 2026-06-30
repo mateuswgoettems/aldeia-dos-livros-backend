@@ -1,5 +1,5 @@
 import { Field, InputType, Int, PartialType } from '@nestjs/graphql';
-import { IsEnum, IsInt } from 'class-validator';
+import { IsEnum, IsInt, IsOptional } from 'class-validator';
 import { CopyStatus } from '@prisma/client';
 
 @InputType()
@@ -15,3 +15,16 @@ export class CreateCopyInput {
 
 @InputType()
 export class UpdateCopyInput extends PartialType(CreateCopyInput) {}
+
+@InputType()
+export class CopyFilterInput {
+  @Field(() => CopyStatus, { nullable: true })
+  @IsOptional()
+  @IsEnum(CopyStatus)
+  status?: CopyStatus;
+
+  @Field(() => Int, { nullable: true })
+  @IsOptional()
+  @IsInt()
+  publicationId?: number;
+}
