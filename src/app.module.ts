@@ -2,6 +2,10 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
+import {
+  ApolloServerPluginLandingPageLocalDefault,
+  ApolloServerPluginLandingPageProductionDefault,
+} from '@apollo/server/plugin/landingPage/default';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { CacheModule } from '@nestjs/cache-manager';
 import { LoggerModule } from 'nestjs-pino';
@@ -69,9 +73,17 @@ import { HealthModule } from './health/health.module';
       driver: ApolloDriver,
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
-      playground: process.env.NODE_ENV !== 'production',
+      playground: false,
       introspection: process.env.GRAPHQL_INTROSPECTION === 'true',
       csrfPrevention: process.env.GRAPHQL_INTROSPECTION !== 'true',
+      plugins: [
+        process.env.GRAPHQL_INTROSPECTION === 'true'
+          ? ApolloServerPluginLandingPageLocalDefault({
+              embed: true,
+              footer: false,
+            })
+          : ApolloServerPluginLandingPageProductionDefault({ footer: false }),
+      ],
       context: ({ req }: { req: Request }) => ({ req }),
     }),
 
