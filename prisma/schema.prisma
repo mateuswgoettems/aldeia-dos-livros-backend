@@ -19,6 +19,7 @@ enum CopyStatus {
   AVAILABLE
   BORROWED
   MAINTENANCE
+  DAMAGED
 }
 
 enum AuthorRole {
