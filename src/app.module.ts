@@ -71,6 +71,7 @@ import { HealthModule } from './health/health.module';
       sortSchema: true,
       playground: process.env.NODE_ENV !== 'production',
       introspection: process.env.GRAPHQL_INTROSPECTION === 'true',
+      csrfPrevention: process.env.GRAPHQL_INTROSPECTION !== 'true',
       context: ({ req }: { req: Request }) => ({ req }),
     }),
 
