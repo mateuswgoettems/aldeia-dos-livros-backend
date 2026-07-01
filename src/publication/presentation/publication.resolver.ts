@@ -17,7 +17,6 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 
 @Resolver(() => PublicationObject)
-@UseGuards(GqlAuthGuard, RolesGuard)
 export class PublicationResolver {
   constructor(private readonly service: PublicationService) {}
 
@@ -40,6 +39,7 @@ export class PublicationResolver {
   }
 
   @Mutation(() => PublicationObject)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   async createPublication(
     @Args('input') input: CreatePublicationInput,
@@ -48,6 +48,7 @@ export class PublicationResolver {
   }
 
   @Mutation(() => PublicationObject)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   async updatePublication(
     @Args('id', { type: () => Int }) id: number,
@@ -57,6 +58,7 @@ export class PublicationResolver {
   }
 
   @Mutation(() => Boolean)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   removePublication(
     @Args('id', { type: () => Int }) id: number,
@@ -65,6 +67,7 @@ export class PublicationResolver {
   }
 
   @Mutation(() => String)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   async generateCoverUploadUrl(
     @Args('publicationId', { type: () => Int }) publicationId: number,
@@ -74,6 +77,7 @@ export class PublicationResolver {
   }
 
   @Mutation(() => PublicationObject)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   async removePublicationCover(
     @Args('publicationId', { type: () => Int }) publicationId: number,
