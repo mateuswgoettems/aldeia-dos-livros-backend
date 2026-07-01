@@ -7,6 +7,7 @@ describe('toCopyObject', () => {
   it('maps public fields and drops soft-delete metadata', () => {
     const entity: Copy = {
       id: 11,
+      code: '00011',
       status: CopyStatus.AVAILABLE,
       publicationId: 2,
       createdAt: now,
@@ -18,6 +19,7 @@ describe('toCopyObject', () => {
 
     expect(result).toEqual({
       id: 11,
+      code: '00011',
       status: CopyStatus.AVAILABLE,
       publicationId: 2,
       createdAt: now,

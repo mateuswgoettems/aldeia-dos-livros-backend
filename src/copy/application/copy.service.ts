@@ -31,9 +31,14 @@ export class CopyService {
     return copy;
   }
 
-  create(input: CreateCopyInput) {
+  async create(input: CreateCopyInput) {
+    const agg = await this.prisma.copy.aggregate({ _max: { code: true } });
+    const maxCode = agg._max.code;
+    const next = maxCode ? parseInt(maxCode, 10) + 1 : 1;
+    const code = next.toString().padStart(5, '0');
+
     return this.prisma.copy.create({
-      data: { ...input, status: input.status ?? CopyStatus.AVAILABLE },
+      data: { ...input, code, status: input.status ?? CopyStatus.AVAILABLE },
       include: { publication: true },
     });
   }

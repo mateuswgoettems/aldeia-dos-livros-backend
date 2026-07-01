@@ -64,7 +64,11 @@ describe('Loan & Return (e2e)', () => {
       },
     });
     const copy = await prismaTest.copy.create({
-      data: { publicationId: pub.id, status: CopyStatus.AVAILABLE },
+      data: {
+        publicationId: pub.id,
+        code: 'E2E01',
+        status: CopyStatus.AVAILABLE,
+      },
     });
     return { user, operator: operator!, copy };
   }
