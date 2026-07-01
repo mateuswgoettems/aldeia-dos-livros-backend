@@ -25,6 +25,27 @@ async function main() {
   });
 
   console.log(`Seed operator ready: ${operator.email} (id=${operator.id})`);
+
+  const publicationTypeDescriptions = [
+    'Livro',
+    'Revista',
+    'HQ',
+    'Mangá',
+    'Graphic Novel',
+    'Conto',
+    'Poesia',
+    'Enciclopédia',
+  ];
+
+  const existingTypes = await prisma.publicationType.findMany({ select: { description: true } });
+  const existingDescriptions = new Set(existingTypes.map((t) => t.description));
+  const toCreate = publicationTypeDescriptions.filter((d) => !existingDescriptions.has(d));
+
+  if (toCreate.length > 0) {
+    await prisma.publicationType.createMany({ data: toCreate.map((description) => ({ description })) });
+  }
+
+  console.log(`Seed publication types ready: ${publicationTypeDescriptions.join(', ')}`);
 }
 
 main()
