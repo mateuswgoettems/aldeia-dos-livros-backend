@@ -8,6 +8,9 @@ export class CopyObject {
   @Field(() => Int)
   id: number;
 
+  @Field()
+  code: string;
+
   @Field(() => CopyStatus)
   status: CopyStatus;
 

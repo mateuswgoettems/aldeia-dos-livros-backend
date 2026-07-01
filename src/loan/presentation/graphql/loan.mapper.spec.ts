@@ -45,6 +45,7 @@ describe('toLoanObject', () => {
 
   const copy: Copy = {
     id: 3,
+    code: '00003',
     status: CopyStatus.BORROWED,
     publicationId: 4,
     createdAt: now,
