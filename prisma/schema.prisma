@@ -136,6 +136,7 @@ model AuthorPublication {
 
 model Copy {
   id            Int         @id @default(autoincrement())
+  code          String      @unique @db.VarChar(10)
   status        CopyStatus  @default(AVAILABLE)
   publicationId Int
   publication   Publication @relation(fields: [publicationId], references: [id])
@@ -146,6 +147,7 @@ model Copy {
 
   @@index([publicationId])
   @@index([status])
+  @@index([code])
 }
 
 model Loan {

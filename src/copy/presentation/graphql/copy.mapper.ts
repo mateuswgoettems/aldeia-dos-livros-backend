@@ -8,6 +8,7 @@ import { CopyObject } from './copy.type';
 export function toCopyObject(entity: Copy): CopyObject {
   return {
     id: entity.id,
+    code: entity.code,
     status: entity.status,
     publicationId: entity.publicationId,
     createdAt: entity.createdAt,

@@ -110,7 +110,11 @@ describe('Me & MyLoans (e2e)', () => {
       },
     });
     const copy = await prismaTest.copy.create({
-      data: { publicationId: pub.id, status: CopyStatus.AVAILABLE },
+      data: {
+        publicationId: pub.id,
+        code: 'E2E02',
+        status: CopyStatus.AVAILABLE,
+      },
     });
 
     await gqlRequest(
