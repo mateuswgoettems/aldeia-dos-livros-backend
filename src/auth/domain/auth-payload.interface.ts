@@ -5,4 +5,5 @@ export interface JwtPayload {
   email: string;
   role: string;
   entityType: EntityType;
+  mustChangePassword?: boolean;
 }
