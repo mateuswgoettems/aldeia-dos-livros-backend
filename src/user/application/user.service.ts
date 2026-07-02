@@ -43,7 +43,7 @@ export class UserService {
   }
 
   async create(input: CreateUserInput) {
-    const { password, ...data } = input;
+    const { password, mustChangePassword, ...data } = input;
 
     const exists = await this.prisma.user.findFirst({
       where: {
@@ -65,6 +65,7 @@ export class UserService {
       data: {
         ...data,
         role: data.role ?? UserRole.STUDENT,
+        mustChangePassword: mustChangePassword ?? false,
         passwordHash,
         salt,
       },
