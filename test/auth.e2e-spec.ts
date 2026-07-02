@@ -213,6 +213,64 @@ describe('Auth (e2e)', () => {
     expect(res.body.errors[0].message).toMatch(/Unauthorized/i);
   });
 
+  it('signs up a new user with a generated matricula and logs them in', async () => {
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        signUp(input: {
+          cpf: "222.222.222-22"
+          fullName: "Auto Cadastro"
+          username: "autocadastro"
+          email: "auto@e2e.com"
+          password: "Secure@1"
+        }) {
+          accessToken
+          entityType
+          role
+          mustChangePassword
+        }
+      }`,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.signUp.entityType).toBe('user');
+    expect(res.body.data.signUp.role).toBe('STUDENT');
+    expect(res.body.data.signUp.mustChangePassword).toBe(false);
+
+    const meRes = await gqlRequest(
+      app.getHttpServer(),
+      `query { me { matricula active role } }`,
+      undefined,
+      res.body.data.signUp.accessToken,
+    );
+
+    expect(meRes.body.data.me.matricula).toMatch(/^A[0-9A-Z]+$/);
+    expect(meRes.body.data.me.active).toBe(true);
+    expect(meRes.body.data.me.role).toBe('STUDENT');
+  });
+
+  it('rejects signUp with an already used email', async () => {
+    await seedUser({ email: 'taken@e2e.com' });
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        signUp(input: {
+          cpf: "333.333.333-33"
+          fullName: "Duplicado"
+          username: "duplicado"
+          email: "taken@e2e.com"
+          password: "Secure@1"
+        }) {
+          accessToken
+        }
+      }`,
+    );
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors[0].message).toMatch(/already in use/i);
+  });
+
   it('should refresh tokens with a valid refresh token', async () => {
     await seedOperator({ email: 'op@e2e.com', password: 'SecurePass1!' });
 
