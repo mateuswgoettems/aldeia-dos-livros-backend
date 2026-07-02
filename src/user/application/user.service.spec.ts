@@ -67,6 +67,26 @@ describe('UserService', () => {
         ConflictException,
       );
     });
+
+    it('persists mustChangePassword when the password is provisional', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.user.create.mockResolvedValue({ id: 1 });
+
+      await service.create({ ...validInput, mustChangePassword: true });
+
+      const createCall = mockPrisma.user.create.mock.calls[0][0];
+      expect(createCall.data.mustChangePassword).toBe(true);
+    });
+
+    it('defaults mustChangePassword to false', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.user.create.mockResolvedValue({ id: 1 });
+
+      await service.create(validInput);
+
+      const createCall = mockPrisma.user.create.mock.calls[0][0];
+      expect(createCall.data.mustChangePassword).toBe(false);
+    });
   });
 
   describe('findOne', () => {

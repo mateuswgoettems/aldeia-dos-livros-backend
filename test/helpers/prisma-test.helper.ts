@@ -46,6 +46,7 @@ export async function seedUser(
   override?: Partial<{
     email: string;
     password: string;
+    mustChangePassword: boolean;
   }>,
 ) {
   const password = override?.password ?? 'SecurePass1!';
@@ -59,6 +60,7 @@ export async function seedUser(
       fullName: 'Test User',
       cpf: '000.000.000-00',
       matricula: 'T001',
+      mustChangePassword: override?.mustChangePassword ?? false,
       passwordHash,
       salt,
     },
