@@ -93,6 +93,16 @@ export class UserService {
 
   async remove(id: number) {
     await this.findOne(id);
+
+    const openLoan = await this.prisma.loan.findFirst({
+      where: { userId: id, deletedAt: null, return: null },
+    });
+    if (openLoan) {
+      throw new ConflictException(
+        `User #${id} has open loans; register the return first`,
+      );
+    }
+
     await this.prisma.user.update({
       where: { id },
       data: { deletedAt: new Date() },
