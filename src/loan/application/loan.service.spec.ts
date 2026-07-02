@@ -80,6 +80,21 @@ describe('LoanService', () => {
     });
   });
 
+  describe('findByUser', () => {
+    it('includes the return relation so returned loans can be distinguished', async () => {
+      mockPrisma.loan.findMany.mockResolvedValue([]);
+
+      await service.findByUser(2);
+
+      expect(mockPrisma.loan.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: 2, deletedAt: null },
+          include: expect.objectContaining({ return: true }),
+        }),
+      );
+    });
+  });
+
   it('returns paginated result with correct totalPages', async () => {
     const fakeLoans = [{ id: 1, deletedAt: null }];
     mockPrisma.loan.findMany = jest.fn().mockResolvedValue(fakeLoans);
