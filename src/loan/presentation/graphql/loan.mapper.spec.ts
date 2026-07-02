@@ -36,6 +36,7 @@ describe('toLoanObject', () => {
     passwordHash: 'hashed',
     salt: 'salt',
     role: UserRole.STUDENT,
+    mustChangePassword: false,
     profession: null,
     gender: null,
     streetAddress: null,

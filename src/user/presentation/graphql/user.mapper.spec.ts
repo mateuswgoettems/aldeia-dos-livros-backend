@@ -15,6 +15,7 @@ describe('toUserObject', () => {
     passwordHash: 'hashed-secret',
     salt: 'salty',
     role: UserRole.STUDENT,
+    mustChangePassword: false,
     profession: null,
     gender: null,
     streetAddress: null,
