@@ -1,4 +1,11 @@
-import { Copy, CopyStatus, Operator, User, UserRole } from '@prisma/client';
+import {
+  Copy,
+  CopyStatus,
+  Operator,
+  Return,
+  User,
+  UserRole,
+} from '@prisma/client';
 import { toLoanObject, LoanWithRelations } from './loan.mapper';
 
 describe('toLoanObject', () => {
@@ -84,6 +91,29 @@ describe('toLoanObject', () => {
     expect(result.user).not.toHaveProperty('salt');
     expect(result.operator).not.toHaveProperty('passwordHash');
     expect(result.operator).not.toHaveProperty('salt');
+  });
+
+  it('exposes returnDate when the return relation is included', () => {
+    const returnEntity: Return = {
+      id: 7,
+      returnDate: new Date('2026-01-05T00:00:00.000Z'),
+      returnTime: new Date('2026-01-05T14:30:00.000Z'),
+      loanId: 99,
+      operatorId: 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+
+    const result = toLoanObject({ ...base, return: returnEntity });
+
+    expect(result.returnDate).toEqual(new Date('2026-01-05T00:00:00.000Z'));
+  });
+
+  it('leaves returnDate undefined for loans not yet returned', () => {
+    const result = toLoanObject(base);
+
+    expect(result.returnDate).toBeUndefined();
   });
 
   it('handles a loan queried without included relations', () => {

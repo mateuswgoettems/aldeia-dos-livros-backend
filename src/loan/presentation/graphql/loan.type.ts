@@ -14,6 +14,9 @@ export class LoanObject {
   @Field()
   expectedReturnDate: Date;
 
+  @Field({ nullable: true })
+  returnDate?: Date;
+
   @Field(() => Int)
   operatorId: number;
 
