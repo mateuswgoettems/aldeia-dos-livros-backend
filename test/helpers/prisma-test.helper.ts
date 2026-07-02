@@ -47,6 +47,7 @@ export async function seedUser(
     email: string;
     password: string;
     mustChangePassword: boolean;
+    active: boolean;
   }>,
 ) {
   const password = override?.password ?? 'SecurePass1!';
@@ -61,6 +62,7 @@ export async function seedUser(
       cpf: '000.000.000-00',
       matricula: 'T001',
       mustChangePassword: override?.mustChangePassword ?? false,
+      active: override?.active ?? true,
       passwordHash,
       salt,
     },

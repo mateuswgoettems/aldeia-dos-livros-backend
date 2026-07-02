@@ -2,10 +2,22 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { verify, hash } from '@node-rs/bcrypt';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { UserService } from '../../user/application/user.service';
 import { JwtPayload } from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
 import { ChangePasswordInput } from '../presentation/graphql/change-password.input';
+import { SignUpInput } from '../presentation/graphql/sign-up.input';
+
+/**
+ * Self-signup accounts get a system-assigned matrícula. Base36 timestamp
+ * keeps it unique in practice and within the VarChar(10) column; the caller
+ * retries once with a fresh value on the (unlikely) collision.
+ */
+function generateMatricula(): string {
+  return `A${Date.now().toString(36).toUpperCase()}`;
+}
 
 @Injectable()
 export class AuthService {
@@ -13,7 +25,32 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly userService: UserService,
   ) {}
+
+  async signUp(input: SignUpInput): Promise<AuthToken> {
+    const attempt = () =>
+      this.userService.create({ ...input, matricula: generateMatricula() });
+
+    let user: Awaited<ReturnType<typeof attempt>>;
+    try {
+      user = await attempt();
+    } catch (err) {
+      const isUniqueCollision =
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002';
+      if (!isUniqueCollision) throw err;
+      user = await attempt();
+    }
+
+    return this.generateTokens({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+      entityType: 'user',
+      mustChangePassword: false,
+    });
+  }
 
   async login(email: string, password: string): Promise<AuthToken> {
     const { payload, passwordHash } = await this.resolveCredentials(email);
