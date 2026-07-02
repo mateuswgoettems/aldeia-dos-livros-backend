@@ -5,11 +5,16 @@ import { ConfigService } from '@nestjs/config';
 import { hashSync } from '@node-rs/bcrypt';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
-import { UserRole } from '@prisma/client';
+import { UserService } from '../../user/application/user.service';
+import { Prisma, UserRole } from '@prisma/client';
 
 const mockPrisma = {
   user: { findUnique: jest.fn(), update: jest.fn() },
   operator: { findUnique: jest.fn(), update: jest.fn() },
+};
+
+const mockUserService = {
+  create: jest.fn(),
 };
 
 const mockJwtService = {
@@ -33,6 +38,7 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfig },
+        { provide: UserService, useValue: mockUserService },
       ],
     }).compile();
 
@@ -171,6 +177,61 @@ describe('AuthService', () => {
       await expect(service.refreshToken('bad_token')).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+  });
+
+  describe('signUp', () => {
+    const signUpInput = {
+      cpf: '111.111.111-11',
+      fullName: 'Novo Usuário',
+      username: 'novo',
+      email: 'novo@test.com',
+      password: 'Secure@1',
+    };
+
+    it('creates a STUDENT account with a generated matricula and returns tokens', async () => {
+      mockUserService.create.mockResolvedValue({
+        id: 10,
+        email: 'novo@test.com',
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+      });
+
+      const result = await service.signUp(signUpInput);
+
+      const input = mockUserService.create.mock.calls[0][0];
+      expect(input.matricula).toMatch(/^A[0-9A-Z]+$/);
+      expect(input.matricula.length).toBeLessThanOrEqual(10);
+      expect(input.mustChangePassword).toBeUndefined();
+      expect(result.accessToken).toBe('signed_token');
+      expect(result.entityType).toBe('user');
+      expect(result.mustChangePassword).toBe(false);
+    });
+
+    it('retries with a fresh matricula on unique collision', async () => {
+      mockUserService.create
+        .mockRejectedValueOnce(
+          new Prisma.PrismaClientKnownRequestError('conflict', {
+            code: 'P2002',
+            clientVersion: 'test',
+          }),
+        )
+        .mockResolvedValue({
+          id: 10,
+          email: 'novo@test.com',
+          role: UserRole.STUDENT,
+        });
+
+      await service.signUp(signUpInput);
+
+      expect(mockUserService.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('propagates non-collision errors', async () => {
+      mockUserService.create.mockRejectedValue(new Error('boom'));
+
+      await expect(service.signUp(signUpInput)).rejects.toThrow('boom');
+      expect(mockUserService.create).toHaveBeenCalledTimes(1);
     });
   });
 
