@@ -37,15 +37,23 @@ async function main() {
     'Enciclopédia',
   ];
 
-  const existingTypes = await prisma.publicationType.findMany({ select: { description: true } });
+  const existingTypes = await prisma.publicationType.findMany({
+    select: { description: true },
+  });
   const existingDescriptions = new Set(existingTypes.map((t) => t.description));
-  const toCreate = publicationTypeDescriptions.filter((d) => !existingDescriptions.has(d));
+  const toCreate = publicationTypeDescriptions.filter(
+    (d) => !existingDescriptions.has(d),
+  );
 
   if (toCreate.length > 0) {
-    await prisma.publicationType.createMany({ data: toCreate.map((description) => ({ description })) });
+    await prisma.publicationType.createMany({
+      data: toCreate.map((description) => ({ description })),
+    });
   }
 
-  console.log(`Seed publication types ready: ${publicationTypeDescriptions.join(', ')}`);
+  console.log(
+    `Seed publication types ready: ${publicationTypeDescriptions.join(', ')}`,
+  );
 }
 
 main()
