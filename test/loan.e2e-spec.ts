@@ -73,6 +73,41 @@ describe('Loan & Return (e2e)', () => {
     return { user, operator: operator!, copy };
   }
 
+  it('rejects a loan for a revoked user', async () => {
+    const { operator, copy } = await setupLoanFixture();
+    const revoked = await prismaTest.user.create({
+      data: {
+        email: 'revoked@loan-e2e.com',
+        username: 'revokeduser',
+        fullName: 'Revoked User',
+        cpf: '999.999.999-99',
+        matricula: 'R001',
+        active: false,
+        passwordHash: 'irrelevant',
+        salt: 'irrelevant',
+      },
+    });
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          copyId: ${copy.id}
+          userId: ${revoked.id}
+          operatorId: ${operator.id}
+          expectedReturnDate: "2030-12-31"
+        }) {
+          id
+        }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    expect(res.body.errors).toBeDefined();
+    expect(res.body.errors[0].message).toMatch(/revoked/i);
+  });
+
   it('should create a loan and mark copy as BORROWED', async () => {
     const { user, operator, copy } = await setupLoanFixture();
 
