@@ -31,8 +31,14 @@ export class AuthService {
       const payload = this.jwtService.verify<JwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
       });
-      const { sub, email, role, entityType } = payload;
-      return this.generateTokens({ sub, email, role, entityType });
+      const { sub, email, role, entityType, mustChangePassword } = payload;
+      return this.generateTokens({
+        sub,
+        email,
+        role,
+        entityType,
+        mustChangePassword,
+      });
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -113,6 +119,7 @@ export class AuthService {
           email: user.email,
           role: user.role,
           entityType: 'user',
+          mustChangePassword: user.mustChangePassword,
         },
         passwordHash: user.passwordHash,
       };
@@ -153,6 +160,7 @@ export class AuthService {
       refreshToken,
       entityType: payload.entityType,
       role: payload.role,
+      mustChangePassword: payload.mustChangePassword ?? false,
     };
   }
 }

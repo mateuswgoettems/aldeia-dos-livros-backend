@@ -74,6 +74,39 @@ describe('AuthService', () => {
       expect(result.role).toBe('OPERATOR');
     });
 
+    it('returns mustChangePassword=true and signs it into the JWT for a provisional user', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        mustChangePassword: true,
+        deletedAt: null,
+      });
+
+      const result = await service.login('user@test.com', 'password123');
+
+      expect(result.mustChangePassword).toBe(true);
+      expect(mockJwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ mustChangePassword: true }),
+        expect.anything(),
+      );
+    });
+
+    it('returns mustChangePassword=false for operators', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.operator.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'op@test.com',
+        passwordHash,
+        deletedAt: null,
+      });
+
+      const result = await service.login('op@test.com', 'password123');
+
+      expect(result.mustChangePassword).toBe(false);
+    });
+
     it('should throw UnauthorizedException when email is not found', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
       mockPrisma.operator.findUnique.mockResolvedValue(null);
@@ -110,6 +143,24 @@ describe('AuthService', () => {
       const result = await service.refreshToken('valid_refresh_token');
 
       expect(result.accessToken).toBe('signed_token');
+    });
+
+    it('keeps the mustChangePassword claim across refresh', async () => {
+      mockJwtService.verify.mockReturnValue({
+        sub: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        entityType: 'user',
+        mustChangePassword: true,
+      });
+
+      const result = await service.refreshToken('valid_refresh_token');
+
+      expect(result.mustChangePassword).toBe(true);
+      expect(mockJwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ mustChangePassword: true }),
+        expect.anything(),
+      );
     });
 
     it('should throw UnauthorizedException for an invalid refresh token', async () => {
