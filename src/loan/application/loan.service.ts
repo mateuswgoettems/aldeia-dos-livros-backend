@@ -81,6 +81,16 @@ export class LoanService {
       );
     }
 
+    const user = await this.prisma.user.findFirst({
+      where: { id: input.userId, deletedAt: null },
+    });
+    if (!user) throw new NotFoundException(`User #${input.userId} not found`);
+    if (!user.active) {
+      throw new BadRequestException(
+        `User #${input.userId} is revoked and cannot borrow`,
+      );
+    }
+
     const [loan] = await this.prisma.$transaction([
       this.prisma.loan.create({
         data: {
