@@ -100,14 +100,69 @@ describe('Auth (e2e)', () => {
         changePassword(input: {
           currentPassword: "SecurePass1!"
           newPassword: "NewSecure2@"
-        })
+        }) {
+          accessToken
+          refreshToken
+          entityType
+          mustChangePassword
+        }
       }`,
       undefined,
       token,
     );
 
     expect(res.body.errors).toBeUndefined();
-    expect(res.body.data.changePassword).toBe(true);
+    expect(res.body.data.changePassword.accessToken).toBeDefined();
+    expect(res.body.data.changePassword.entityType).toBe('operator');
+    expect(res.body.data.changePassword.mustChangePassword).toBe(false);
+  });
+
+  it('forces provisional users to change password and clears the flag', async () => {
+    await seedUser({
+      email: 'prov@e2e.com',
+      password: 'SecurePass1!',
+      mustChangePassword: true,
+    });
+
+    const loginRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "prov@e2e.com", password: "SecurePass1!" }) {
+          accessToken
+          mustChangePassword
+        }
+      }`,
+    );
+
+    expect(loginRes.body.data.login.mustChangePassword).toBe(true);
+
+    const changeRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        changePassword(input: {
+          currentPassword: "SecurePass1!"
+          newPassword: "NewSecure2@"
+        }) {
+          mustChangePassword
+        }
+      }`,
+      undefined,
+      loginRes.body.data.login.accessToken,
+    );
+
+    expect(changeRes.body.errors).toBeUndefined();
+    expect(changeRes.body.data.changePassword.mustChangePassword).toBe(false);
+
+    const secondLogin = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "prov@e2e.com", password: "NewSecure2@" }) {
+          mustChangePassword
+        }
+      }`,
+    );
+
+    expect(secondLogin.body.data.login.mustChangePassword).toBe(false);
   });
 
   it('should reject changePassword with wrong current password', async () => {
@@ -129,7 +184,9 @@ describe('Auth (e2e)', () => {
         changePassword(input: {
           currentPassword: "WrongPass1!"
           newPassword: "NewSecure2@"
-        })
+        }) {
+          accessToken
+        }
       }`,
       undefined,
       token,
@@ -146,7 +203,9 @@ describe('Auth (e2e)', () => {
         changePassword(input: {
           currentPassword: "SecurePass1!"
           newPassword: "NewSecure2@"
-        })
+        }) {
+          accessToken
+        }
       }`,
     );
 

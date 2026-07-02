@@ -22,12 +22,12 @@ export class AuthResolver {
     return this.authService.refreshToken(token);
   }
 
-  @Mutation(() => Boolean)
+  @Mutation(() => AuthToken)
   @UseGuards(GqlAuthGuard)
   changePassword(
     @CurrentUser() currentUser: JwtPayload,
     @Args('input') input: ChangePasswordInput,
-  ): Promise<boolean> {
+  ): Promise<AuthToken> {
     return this.authService.changePassword(
       currentUser.sub,
       currentUser.entityType,

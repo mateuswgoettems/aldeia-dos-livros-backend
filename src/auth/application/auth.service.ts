@@ -31,8 +31,14 @@ export class AuthService {
       const payload = this.jwtService.verify<JwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
       });
-      const { sub, email, role, entityType } = payload;
-      return this.generateTokens({ sub, email, role, entityType });
+      const { sub, email, role, entityType, mustChangePassword } = payload;
+      return this.generateTokens({
+        sub,
+        email,
+        role,
+        entityType,
+        mustChangePassword,
+      });
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
@@ -42,10 +48,11 @@ export class AuthService {
     userId: number,
     entityType: string,
     input: ChangePasswordInput,
-  ): Promise<boolean> {
+  ): Promise<AuthToken> {
     const { currentPassword, newPassword } = input;
 
     let storedHash: string;
+    let payload: JwtPayload;
 
     if (entityType === 'user') {
       const user = await this.prisma.user.findUnique({
@@ -53,6 +60,13 @@ export class AuthService {
       });
       if (!user) throw new UnauthorizedException('Invalid current password');
       storedHash = user.passwordHash;
+      payload = {
+        sub: user.id,
+        email: user.email,
+        role: user.role,
+        entityType: 'user',
+        mustChangePassword: false,
+      };
     } else {
       const operator = await this.prisma.operator.findUnique({
         where: { id: userId, deletedAt: null },
@@ -60,6 +74,12 @@ export class AuthService {
       if (!operator)
         throw new UnauthorizedException('Invalid current password');
       storedHash = operator.passwordHash;
+      payload = {
+        sub: operator.id,
+        email: operator.email,
+        role: 'OPERATOR',
+        entityType: 'operator',
+      };
     }
 
     const isValid = await verify(currentPassword, storedHash);
@@ -73,7 +93,7 @@ export class AuthService {
     if (entityType === 'user') {
       await this.prisma.user.update({
         where: { id: userId },
-        data: { passwordHash, salt },
+        data: { passwordHash, salt, mustChangePassword: false },
       });
     } else {
       await this.prisma.operator.update({
@@ -82,7 +102,9 @@ export class AuthService {
       });
     }
 
-    return true;
+    // Fresh tokens so the cleared mustChangePassword claim takes effect
+    // immediately instead of surviving until the old token expires.
+    return this.generateTokens(payload);
   }
 
   async validatePayload(payload: JwtPayload): Promise<JwtPayload | null> {
@@ -113,6 +135,7 @@ export class AuthService {
           email: user.email,
           role: user.role,
           entityType: 'user',
+          mustChangePassword: user.mustChangePassword,
         },
         passwordHash: user.passwordHash,
       };
@@ -153,6 +176,7 @@ export class AuthService {
       refreshToken,
       entityType: payload.entityType,
       role: payload.role,
+      mustChangePassword: payload.mustChangePassword ?? false,
     };
   }
 }
