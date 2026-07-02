@@ -21,6 +21,7 @@ export function toLoanObject(entity: LoanWithRelations): LoanObject {
     id: entity.id,
     loanDateTime: entity.loanDateTime,
     expectedReturnDate: entity.expectedReturnDate,
+    returnDate: entity.return?.returnDate ?? undefined,
     operatorId: entity.operatorId,
     copyId: entity.copyId,
     userId: entity.userId,

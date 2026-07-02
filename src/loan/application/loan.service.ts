@@ -129,6 +129,7 @@ export class LoanService {
         operator: true,
         copy: { include: { publication: true } },
         user: true,
+        return: true,
       },
       orderBy: { loanDateTime: 'desc' },
     });
