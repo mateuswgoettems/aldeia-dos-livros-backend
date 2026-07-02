@@ -8,8 +8,8 @@ import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { UserRole } from '@prisma/client';
 
 const mockPrisma = {
-  user: { findUnique: jest.fn() },
-  operator: { findUnique: jest.fn() },
+  user: { findUnique: jest.fn(), update: jest.fn() },
+  operator: { findUnique: jest.fn(), update: jest.fn() },
 };
 
 const mockJwtService = {
@@ -171,6 +171,74 @@ describe('AuthService', () => {
       await expect(service.refreshToken('bad_token')).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+  });
+
+  describe('changePassword', () => {
+    const passwordHash = hashSync('password123', 10);
+
+    it('clears mustChangePassword and returns fresh tokens for users', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        mustChangePassword: true,
+        deletedAt: null,
+      });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+
+      const result = await service.changePassword(1, 'user', {
+        currentPassword: 'password123',
+        newPassword: 'Newpass@1',
+      });
+
+      expect(mockPrisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ mustChangePassword: false }),
+        }),
+      );
+      expect(result.accessToken).toBe('signed_token');
+      expect(result.entityType).toBe('user');
+      expect(result.mustChangePassword).toBe(false);
+    });
+
+    it('returns fresh tokens for operators without a mustChangePassword flag', async () => {
+      mockPrisma.operator.findUnique.mockResolvedValue({
+        id: 2,
+        email: 'op@test.com',
+        passwordHash,
+        deletedAt: null,
+      });
+      mockPrisma.operator.update.mockResolvedValue({ id: 2 });
+
+      const result = await service.changePassword(2, 'operator', {
+        currentPassword: 'password123',
+        newPassword: 'Newpass@1',
+      });
+
+      expect(result.entityType).toBe('operator');
+      expect(result.role).toBe('OPERATOR');
+      expect(result.mustChangePassword).toBe(false);
+    });
+
+    it('rejects an invalid current password', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        mustChangePassword: false,
+        deletedAt: null,
+      });
+
+      await expect(
+        service.changePassword(1, 'user', {
+          currentPassword: 'wrong',
+          newPassword: 'Newpass@1',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 
