@@ -16,6 +16,9 @@ const mockPrisma = {
     findFirst: jest.fn(),
     update: jest.fn(),
   },
+  user: {
+    findFirst: jest.fn(),
+  },
   $transaction: jest.fn(),
 };
 
@@ -46,6 +49,7 @@ describe('LoanService', () => {
         id: 1,
         status: CopyStatus.AVAILABLE,
       });
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1, active: true });
       const mockLoan = { id: 1, copyId: 1, userId: 1 };
       mockPrisma.$transaction.mockResolvedValue([mockLoan, { id: 1 }]);
 
@@ -53,6 +57,32 @@ describe('LoanService', () => {
 
       expect(result).toEqual(mockLoan);
       expect(mockPrisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('rejects a loan for a revoked (inactive) user', async () => {
+      mockPrisma.copy.findFirst.mockResolvedValue({
+        id: 1,
+        status: CopyStatus.AVAILABLE,
+      });
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1, active: false });
+
+      await expect(service.create(createInput)).rejects.toThrow(
+        BadRequestException,
+      );
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a loan for a nonexistent user', async () => {
+      mockPrisma.copy.findFirst.mockResolvedValue({
+        id: 1,
+        status: CopyStatus.AVAILABLE,
+      });
+      mockPrisma.user.findFirst.mockResolvedValue(null);
+
+      await expect(service.create(createInput)).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundException when copy does not exist', async () => {
