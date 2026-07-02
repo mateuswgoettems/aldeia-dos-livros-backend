@@ -12,6 +12,9 @@ const mockPrisma = {
     update: jest.fn(),
     count: jest.fn(),
   },
+  loan: {
+    findFirst: jest.fn(),
+  },
   $transaction: jest.fn(),
 };
 
@@ -120,10 +123,19 @@ describe('UserService', () => {
   });
 
   describe('remove', () => {
-    it('should soft-delete the user', async () => {
+    it('should soft-delete the user when all loans are returned', async () => {
       mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.loan.findFirst.mockResolvedValue(null);
       mockPrisma.user.update.mockResolvedValue({ id: 1 });
       expect(await service.remove(1)).toBe(true);
+    });
+
+    it('blocks deletion when the user has an open loan', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.loan.findFirst.mockResolvedValue({ id: 7 });
+
+      await expect(service.remove(1)).rejects.toThrow(ConflictException);
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 
