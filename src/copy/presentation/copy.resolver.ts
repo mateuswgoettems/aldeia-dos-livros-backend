@@ -13,7 +13,6 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
 
 @Resolver(() => CopyObject)
-@UseGuards(GqlAuthGuard, RolesGuard)
 export class CopyResolver {
   constructor(private readonly service: CopyService) {}
 
@@ -35,12 +34,14 @@ export class CopyResolver {
   }
 
   @Mutation(() => CopyObject)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   async createCopy(@Args('input') input: CreateCopyInput): Promise<CopyObject> {
     return toCopyObject(await this.service.create(input));
   }
 
   @Mutation(() => CopyObject)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   async updateCopy(
     @Args('id', { type: () => Int }) id: number,
@@ -50,6 +51,7 @@ export class CopyResolver {
   }
 
   @Mutation(() => Boolean)
+  @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   removeCopy(@Args('id', { type: () => Int }) id: number): Promise<boolean> {
     return this.service.remove(id);
