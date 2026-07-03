@@ -56,6 +56,11 @@ async function main() {
   );
 
   if (process.env.SEED_SAMPLE_DATA === 'true') {
+    if (process.env.NODE_ENV === 'production') {
+      // The sample users ship with a well-known password; never allow them
+      // anywhere near a production database.
+      throw new Error('SEED_SAMPLE_DATA is not allowed in production');
+    }
     await seedSampleData(operator.id);
   } else {
     console.log('Sample data skipped (set SEED_SAMPLE_DATA=true to seed it)');
