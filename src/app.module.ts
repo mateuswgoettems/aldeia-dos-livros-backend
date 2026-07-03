@@ -25,6 +25,7 @@ import { CopyModule } from './copy/copy.module';
 import { LoanModule } from './loan/loan.module';
 import { ReturnModule } from './return/return.module';
 import { HealthModule } from './health/health.module';
+import { StatsModule } from './stats/stats.module';
 
 @Module({
   imports: [
@@ -112,6 +113,7 @@ import { HealthModule } from './health/health.module';
     LoanModule,
     ReturnModule,
     HealthModule,
+    StatsModule,
   ],
 })
 export class AppModule {}
