@@ -37,6 +37,9 @@ export class PublicationService {
     if (filter?.publicationTypeId !== undefined) {
       where.publicationTypeId = filter.publicationTypeId;
     }
+    if (filter?.onlyWithAvailableCopy) {
+      where.copies = { some: { status: 'AVAILABLE', deletedAt: null } };
+    }
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.publication.findMany({
