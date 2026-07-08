@@ -46,7 +46,9 @@ jobs:
             exit 1
           }
 
-      - uses: apollographql-gh-actions/install-rover@rover-v0.40.0
+      # Pinned by commit SHA (rover-v0.40.0) rather than the tag, per
+      # supply-chain best practice for third-party actions.
+      - uses: apollographql-gh-actions/install-rover@7d6ce8df625cab8974696853c381770a524c4b18
 
       - name: Schema check against GraphOS (PRs)
         if: github.event_name == 'pull_request'
