@@ -1,5 +1,5 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsDateString, IsInt } from 'class-validator';
+import { IsDateString, IsInt, IsOptional } from 'class-validator';
 
 @InputType()
 export class CreateReturnInput {
@@ -11,7 +11,12 @@ export class CreateReturnInput {
   @IsInt()
   operatorId: number;
 
-  @Field()
+  @Field({
+    nullable: true,
+    deprecationReason:
+      'Ignored. The server now stamps the return date/time automatically.',
+  })
+  @IsOptional()
   @IsDateString()
-  returnDate: string;
+  returnDate?: string;
 }

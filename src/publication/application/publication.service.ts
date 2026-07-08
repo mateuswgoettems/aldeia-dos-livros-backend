@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { CopyStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   CreatePublicationInput,
@@ -37,6 +37,11 @@ export class PublicationService {
     if (filter?.publicationTypeId !== undefined) {
       where.publicationTypeId = filter.publicationTypeId;
     }
+    if (filter?.onlyWithAvailableCopy) {
+      where.copies = {
+        some: { status: CopyStatus.AVAILABLE, deletedAt: null },
+      };
+    }
 
     const [items, total] = await this.prisma.$transaction([
       this.prisma.publication.findMany({
@@ -67,19 +72,24 @@ export class PublicationService {
     return pub;
   }
 
+  private assertHasAuthors(authors: { authorId: number }[] | undefined) {
+    if (!authors || authors.length === 0) {
+      throw new BadRequestException('At least one author is required');
+    }
+  }
+
   async create(input: CreatePublicationInput) {
     const { authors, ...data } = input;
+    this.assertHasAuthors(authors);
     return this.prisma.publication.create({
       data: {
         ...data,
-        authors: authors
-          ? {
-              create: authors.map(({ authorId, role }) => ({
-                authorId,
-                role,
-              })),
-            }
-          : undefined,
+        authors: {
+          create: authors!.map(({ authorId, role }) => ({
+            authorId,
+            role,
+          })),
+        },
       },
       include: {
         publicationType: true,
@@ -91,6 +101,10 @@ export class PublicationService {
   async update(id: number, input: UpdatePublicationInput) {
     await this.findOne(id);
     const { authors, ...data } = input;
+
+    if (authors !== undefined) {
+      this.assertHasAuthors(authors);
+    }
 
     return this.prisma.publication.update({
       where: { id },
