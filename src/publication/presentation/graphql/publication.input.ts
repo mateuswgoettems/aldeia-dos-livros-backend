@@ -1,5 +1,7 @@
 import { Field, InputType, Int, PartialType } from '@nestjs/graphql';
 import {
+  ArrayMinSize,
+  ArrayNotEmpty,
   IsInt,
   IsISBN,
   IsNotEmpty,
@@ -66,8 +68,10 @@ export class CreatePublicationInput {
   @IsInt()
   publicationTypeId: number;
 
-  @Field(() => [AuthorPublicationInput], { nullable: true })
-  authors?: AuthorPublicationInput[];
+  @Field(() => [AuthorPublicationInput])
+  @ArrayNotEmpty({ message: 'At least one author is required' })
+  @ArrayMinSize(1)
+  authors: AuthorPublicationInput[];
 }
 
 @InputType()
