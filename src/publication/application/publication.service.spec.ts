@@ -152,9 +152,9 @@ describe('PublicationService', () => {
 
   it('update throws BadRequestException when authors would become empty', async () => {
     mockPrisma.publication.findFirst.mockResolvedValue(mockPublication);
-    await expect(
-      service.update(1, { authors: [] } as never),
-    ).rejects.toThrow(BadRequestException);
+    await expect(service.update(1, { authors: [] } as never)).rejects.toThrow(
+      BadRequestException,
+    );
     expect(mockPrisma.publication.update).not.toHaveBeenCalled();
   });
 
