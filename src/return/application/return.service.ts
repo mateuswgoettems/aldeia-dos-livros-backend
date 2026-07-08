@@ -41,12 +41,11 @@ export class ReturnService {
     }
 
     const now = new Date();
-    const returnDate = new Date(input.returnDate);
 
     const [ret] = await this.prisma.$transaction([
       this.prisma.return.create({
         data: {
-          returnDate,
+          returnDate: now,
           returnTime: now,
           loanId: input.loanId,
           operatorId: input.operatorId,

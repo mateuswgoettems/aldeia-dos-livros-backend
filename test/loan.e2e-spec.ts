@@ -189,7 +189,6 @@ describe('Loan & Return (e2e)', () => {
         createReturn(input: {
           loanId: ${loanId}
           operatorId: ${operator.id}
-          returnDate: "2025-12-01"
         }) { id loanId }
       }`,
       undefined,
@@ -257,7 +256,6 @@ describe('Loan & Return (e2e)', () => {
         createReturn(input: {
           loanId: ${loanId}
           operatorId: ${operator!.id}
-          returnDate: "2026-06-01"
         }) { id }
       }`,
       undefined,
@@ -319,7 +317,6 @@ describe('Loan & Return (e2e)', () => {
         createReturn(input: {
           loanId: ${loanId}
           operatorId: ${operator.id}
-          returnDate: "2025-12-01"
         }) { id }
       }`,
       undefined,
@@ -332,7 +329,6 @@ describe('Loan & Return (e2e)', () => {
         createReturn(input: {
           loanId: ${loanId}
           operatorId: ${operator.id}
-          returnDate: "2025-12-02"
         }) { id }
       }`,
       undefined,
