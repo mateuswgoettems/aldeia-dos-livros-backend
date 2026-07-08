@@ -46,10 +46,7 @@ jobs:
             exit 1
           }
 
-      - name: Install Rover
-        run: |
-          curl -sSL https://rover.apollo.dev/nix/latest | sh
-          echo "$HOME/.rover/bin" >> "$GITHUB_PATH"
+      - uses: apollographql-gh-actions/install-rover@rover-v0.40.0
 
       - name: Schema check against GraphOS (PRs)
         if: github.event_name == 'pull_request'
