@@ -26,6 +26,10 @@ export class PublicationFilterInput {
   @IsOptional()
   @IsInt()
   publicationTypeId?: number;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  onlyWithAvailableCopy?: boolean;
 }
 
 @InputType()

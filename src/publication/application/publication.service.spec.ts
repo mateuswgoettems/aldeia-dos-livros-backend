@@ -77,6 +77,24 @@ describe('PublicationService', () => {
     expect(result.items).toHaveLength(1);
   });
 
+  it('findAll filters to publications with an available copy when onlyWithAvailableCopy is true', async () => {
+    mockPrisma.publication.findMany.mockResolvedValue([mockPublication]);
+    mockPrisma.publication.count.mockResolvedValue(1);
+    mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+      Promise.all(ops),
+    );
+
+    await service.findAll(undefined, { onlyWithAvailableCopy: true });
+
+    expect(mockPrisma.publication.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          copies: { some: { status: 'AVAILABLE', deletedAt: null } },
+        }),
+      }),
+    );
+  });
+
   it('findOne throws NotFoundException when not found', async () => {
     mockPrisma.publication.findFirst.mockResolvedValue(null);
     await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
