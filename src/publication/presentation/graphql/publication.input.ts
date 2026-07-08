@@ -27,7 +27,11 @@ export class PublicationFilterInput {
   @IsInt()
   publicationTypeId?: number;
 
-  @Field({ nullable: true })
+  @Field({
+    nullable: true,
+    description:
+      'When true, only return publications that have at least one available (non-deleted, AVAILABLE) copy.',
+  })
   @IsOptional()
   onlyWithAvailableCopy?: boolean;
 }
@@ -72,10 +76,10 @@ export class CreatePublicationInput {
   @IsInt()
   publicationTypeId: number;
 
-  @Field(() => [AuthorPublicationInput])
+  @Field(() => [AuthorPublicationInput], { nullable: true })
   @ArrayNotEmpty({ message: 'At least one author is required' })
   @ArrayMinSize(1)
-  authors: AuthorPublicationInput[];
+  authors?: AuthorPublicationInput[];
 }
 
 @InputType()
