@@ -19,7 +19,6 @@ const mockPrisma = {
 const createInput = {
   loanId: 1,
   operatorId: 1,
-  returnDate: '2025-12-01',
 };
 
 describe('ReturnService', () => {
@@ -51,6 +50,32 @@ describe('ReturnService', () => {
 
       expect(result).toEqual(mockReturn);
       expect(mockPrisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('create sets returnDate and returnTime from the current server time, ignoring any client-supplied date', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-07-08T15:30:00.000Z'));
+      mockPrisma.loan.findFirst.mockResolvedValue({
+        id: 1,
+        copyId: 5,
+        return: null,
+      });
+      mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+        Promise.all(ops),
+      );
+      mockPrisma.return.create.mockResolvedValue({ id: 1 });
+      mockPrisma.copy.update.mockResolvedValue({});
+
+      await service.create({ loanId: 1, operatorId: 2 } as never);
+
+      expect(mockPrisma.return.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            returnDate: new Date('2026-07-08T15:30:00.000Z'),
+            returnTime: new Date('2026-07-08T15:30:00.000Z'),
+          }),
+        }),
+      );
+      jest.useRealTimers();
     });
 
     it('should throw NotFoundException when loan does not exist', async () => {

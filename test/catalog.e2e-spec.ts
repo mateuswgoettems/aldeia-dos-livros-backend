@@ -68,7 +68,7 @@ describe('Public catalog (e2e)', () => {
     const res = await gqlRequest(
       app.getHttpServer(),
       `mutation {
-        createPublication(input: { title: "X", publicationYear: 2020, publicationTypeId: 1 }) {
+        createPublication(input: { title: "X", publicationYear: 2020, publicationTypeId: 1, authors: [{ authorId: 1 }] }) {
           id
         }
       }`,

@@ -1,5 +1,7 @@
 import { Field, InputType, Int, PartialType } from '@nestjs/graphql';
 import {
+  ArrayMinSize,
+  ArrayNotEmpty,
   IsInt,
   IsISBN,
   IsNotEmpty,
@@ -24,6 +26,14 @@ export class PublicationFilterInput {
   @IsOptional()
   @IsInt()
   publicationTypeId?: number;
+
+  @Field({
+    nullable: true,
+    description:
+      'When true, only return publications that have at least one available (non-deleted, AVAILABLE) copy.',
+  })
+  @IsOptional()
+  onlyWithAvailableCopy?: boolean;
 }
 
 @InputType()
@@ -67,6 +77,8 @@ export class CreatePublicationInput {
   publicationTypeId: number;
 
   @Field(() => [AuthorPublicationInput], { nullable: true })
+  @ArrayNotEmpty({ message: 'At least one author is required' })
+  @ArrayMinSize(1)
   authors?: AuthorPublicationInput[];
 }
 
