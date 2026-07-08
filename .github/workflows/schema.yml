@@ -1,0 +1,73 @@
+name: Schema
+
+# Complements pr-validation.yaml (lint/unit/e2e). This workflow owns the
+# GraphQL schema contract: type-check + build, committed-schema freshness,
+# and the GraphOS registry (check on PRs, publish on merges to dev).
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev]
+
+env:
+  APOLLO_GRAPH_REF: ${{ vars.APOLLO_GRAPH_REF || 'aldeia-dos-livros@dev' }}
+
+jobs:
+  schema:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Type-check
+        run: npx tsc --noEmit -p tsconfig.build.json
+
+      - name: Build
+        run: yarn build
+
+      - name: Schema freshness check
+        run: |
+          yarn schema:emit
+          git diff --exit-code src/schema.gql || {
+            echo '::error::src/schema.gql is stale. Run `yarn schema:emit` and commit the result.'
+            exit 1
+          }
+
+      # Pinned by commit SHA (rover-v0.40.0) rather than the tag, per
+      # supply-chain best practice for third-party actions.
+      - uses: apollographql-gh-actions/install-rover@7d6ce8df625cab8974696853c381770a524c4b18
+
+      - name: Schema check against GraphOS (PRs)
+        if: github.event_name == 'pull_request'
+        env:
+          APOLLO_KEY: ${{ secrets.APOLLO_KEY }}
+        run: |
+          if [ -z "$APOLLO_KEY" ]; then
+            echo '::warning::APOLLO_KEY secret not set — skipping GraphOS schema check.'
+            exit 0
+          fi
+          rover graph check "$APOLLO_GRAPH_REF" --schema src/schema.gql
+
+      - name: Publish schema to GraphOS (dev)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        env:
+          APOLLO_KEY: ${{ secrets.APOLLO_KEY }}
+        run: |
+          if [ -z "$APOLLO_KEY" ]; then
+            echo '::warning::APOLLO_KEY secret not set — skipping GraphOS publish.'
+            exit 0
+          fi
+          rover graph publish "$APOLLO_GRAPH_REF" --schema src/schema.gql
