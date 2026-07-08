@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { PublicationService } from './publication.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { StorageService } from '../../storage/storage.service';
@@ -88,6 +88,7 @@ describe('PublicationService', () => {
       title: 'Clean Code',
       publicationYear: 2008,
       publicationTypeId: 1,
+      authors: [{ authorId: 1, role: undefined }],
     });
     expect(result.title).toBe('Clean Code');
   });
@@ -107,6 +108,44 @@ describe('PublicationService', () => {
         }),
       }),
     );
+  });
+
+  it('create throws BadRequestException when authors is empty', async () => {
+    await expect(
+      service.create({
+        title: 'No Author Book',
+        publicationYear: 2020,
+        publicationTypeId: 1,
+        authors: [],
+      } as never),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.publication.create).not.toHaveBeenCalled();
+  });
+
+  it('create throws BadRequestException when authors is undefined', async () => {
+    await expect(
+      service.create({
+        title: 'No Author Book',
+        publicationYear: 2020,
+        publicationTypeId: 1,
+      } as never),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('update throws BadRequestException when authors would become empty', async () => {
+    mockPrisma.publication.findFirst.mockResolvedValue(mockPublication);
+    await expect(
+      service.update(1, { authors: [] } as never),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.publication.update).not.toHaveBeenCalled();
+  });
+
+  it('update allows omitting authors entirely (no change to existing authors)', async () => {
+    mockPrisma.publication.findFirst.mockResolvedValue(mockPublication);
+    mockPrisma.publication.update.mockResolvedValue(mockPublication);
+    await expect(
+      service.update(1, { title: 'New Title' }),
+    ).resolves.toBeDefined();
   });
 
   it('remove soft-deletes the record', async () => {

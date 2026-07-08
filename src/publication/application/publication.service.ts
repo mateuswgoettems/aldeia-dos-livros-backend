@@ -67,19 +67,24 @@ export class PublicationService {
     return pub;
   }
 
+  private assertHasAuthors(authors: { authorId: number }[] | undefined) {
+    if (!authors || authors.length === 0) {
+      throw new BadRequestException('At least one author is required');
+    }
+  }
+
   async create(input: CreatePublicationInput) {
     const { authors, ...data } = input;
+    this.assertHasAuthors(authors);
     return this.prisma.publication.create({
       data: {
         ...data,
-        authors: authors
-          ? {
-              create: authors.map(({ authorId, role }) => ({
-                authorId,
-                role,
-              })),
-            }
-          : undefined,
+        authors: {
+          create: authors!.map(({ authorId, role }) => ({
+            authorId,
+            role,
+          })),
+        },
       },
       include: {
         publicationType: true,
@@ -91,6 +96,10 @@ export class PublicationService {
   async update(id: number, input: UpdatePublicationInput) {
     await this.findOne(id);
     const { authors, ...data } = input;
+
+    if (authors !== undefined) {
+      this.assertHasAuthors(authors);
+    }
 
     return this.prisma.publication.update({
       where: { id },
