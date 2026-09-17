@@ -191,6 +191,58 @@ describe('Auth (e2e)', () => {
     expect(meRes.body.errors[0].message).toMatch(/Unauthorized/i);
   });
 
+  it('logs out one session and leaves the other devices signed in', async () => {
+    await seedUser({ email: 'logout@e2e.com', password: 'SecurePass1!' });
+    const signIn = async () =>
+      (
+        await gqlRequest(
+          app.getHttpServer(),
+          `mutation {
+            login(input: { email: "logout@e2e.com", password: "SecurePass1!" }) {
+              accessToken
+              refreshToken
+            }
+          }`,
+        )
+      ).body.data.login;
+
+    const phone = await signIn();
+    const laptop = await signIn();
+
+    const logoutRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation { logout }`,
+      undefined,
+      phone.accessToken,
+    );
+    expect(logoutRes.body.data.logout).toBe(true);
+
+    const phoneMe = await gqlRequest(
+      app.getHttpServer(),
+      `query { me { id } }`,
+      undefined,
+      phone.accessToken,
+    );
+    expect(phoneMe.body.errors[0].message).toMatch(/Unauthorized/i);
+
+    const phoneRefresh = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        refreshToken(token: "${phone.refreshToken}") { accessToken }
+      }`,
+    );
+    expect(phoneRefresh.body.errors).toBeDefined();
+
+    const laptopMe = await gqlRequest(
+      app.getHttpServer(),
+      `query { me { id } }`,
+      undefined,
+      laptop.accessToken,
+    );
+    expect(laptopMe.body.errors).toBeUndefined();
+    expect(laptopMe.body.data.me.id).toBeDefined();
+  });
+
   it('should reject access to protected query without token', async () => {
     const res = await gqlRequest(
       app.getHttpServer(),
