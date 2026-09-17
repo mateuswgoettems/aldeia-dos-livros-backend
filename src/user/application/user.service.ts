@@ -81,6 +81,9 @@ export class UserService {
       const passwordHash = await hash(password, 10);
       updateData.passwordHash = passwordHash;
       updateData.salt = passwordHash.substring(0, 29);
+      // An operator resets a password precisely when the old one should stop
+      // working, so the sessions it opened have to go with it.
+      updateData.tokenVersion = { increment: 1 };
     }
 
     return this.prisma.user.update({ where: { id }, data: updateData });

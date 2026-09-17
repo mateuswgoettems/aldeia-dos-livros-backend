@@ -53,4 +53,27 @@ describe('OperatorService', () => {
     mockPrisma.operator.findFirst.mockResolvedValue(null);
     await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
   });
+
+  describe('update', () => {
+    it('revokes the tokens issued before a password reset', async () => {
+      mockPrisma.operator.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.operator.update.mockResolvedValue({ id: 1 });
+
+      await service.update(1, { password: 'NewPass1!' });
+
+      const updateCall = mockPrisma.operator.update.mock.calls[0][0];
+      expect(updateCall.data.passwordHash).toBeDefined();
+      expect(updateCall.data.tokenVersion).toEqual({ increment: 1 });
+    });
+
+    it('leaves the token version alone when the password is untouched', async () => {
+      mockPrisma.operator.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.operator.update.mockResolvedValue({ id: 1 });
+
+      await service.update(1, { fullName: 'Grace Hopper' });
+
+      const updateCall = mockPrisma.operator.update.mock.calls[0][0];
+      expect(updateCall.data.tokenVersion).toBeUndefined();
+    });
+  });
 });
