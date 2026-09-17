@@ -1,9 +1,16 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { verify, hash } from '@node-rs/bcrypt';
+import { verify, hash, hashSync } from '@node-rs/bcrypt';
 import { Prisma } from '@prisma/client';
+import { randomUUID } from 'crypto';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { RedisService } from '../../infrastructure/cache/redis.service';
 import { UserService } from '../../user/application/user.service';
 import { JwtPayload } from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
@@ -19,10 +26,21 @@ function generateMatricula(): string {
   return `A${Date.now().toString(36).toUpperCase()}`;
 }
 
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_ATTEMPT_WINDOW_SECONDS = 15 * 60;
+
+/**
+ * Checked when the email matches no account, so a miss costs the same bcrypt
+ * work as a wrong password and response time does not reveal which emails
+ * are registered. Same cost factor as the stored hashes.
+ */
+const UNKNOWN_ACCOUNT_HASH = hashSync(randomUUID(), 10);
+
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
+    private readonly redis: RedisService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
     private readonly userService: UserService,
@@ -53,14 +71,32 @@ export class AuthService {
   }
 
   async login(email: string, password: string): Promise<AuthToken> {
-    const { payload, passwordHash } = await this.resolveCredentials(email);
+    // Unknown emails are counted too, so the lockout itself does not reveal
+    // which accounts exist.
+    const attemptsKey = `auth:login-attempts:${email.toLowerCase()}`;
+    const attempts = await this.countLoginAttempt(attemptsKey);
+    if (attempts > MAX_LOGIN_ATTEMPTS) {
+      throw new HttpException(
+        HttpException.createBody(
+          'Too many login attempts. Try again later.',
+          'Too Many Requests',
+          HttpStatus.TOO_MANY_REQUESTS,
+        ),
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
 
-    const isValid = await verify(password, passwordHash);
-    if (!isValid) {
+    const credentials = await this.resolveCredentials(email);
+    const isValid = await verify(
+      password,
+      credentials?.passwordHash ?? UNKNOWN_ACCOUNT_HASH,
+    );
+    if (!credentials || !isValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return this.generateTokens(payload);
+    await this.redis.del(attemptsKey);
+    return this.generateTokens(credentials.payload);
   }
 
   async refreshToken(token: string): Promise<AuthToken> {
@@ -158,9 +194,29 @@ export class AuthService {
     return operator ? payload : null;
   }
 
+  /**
+   * Returns how many attempts this key has made in the current window,
+   * including this one. SET NX EX and INCR run in one MULTI, so the window
+   * starts at the first attempt and the counter can never be left without a
+   * TTL (which would lock the email out for good).
+   */
+  private async countLoginAttempt(key: string): Promise<number> {
+    const results = await this.redis
+      .multi()
+      .set(key, 0, 'EX', LOGIN_ATTEMPT_WINDOW_SECONDS, 'NX')
+      .incr(key)
+      .exec();
+    const [error, attempts] = results?.[1] ?? [];
+    if (error) throw error;
+    if (typeof attempts !== 'number') {
+      throw new Error('Login attempt counter returned no count');
+    }
+    return attempts;
+  }
+
   private async resolveCredentials(
     email: string,
-  ): Promise<{ payload: JwtPayload; passwordHash: string }> {
+  ): Promise<{ payload: JwtPayload; passwordHash: string } | null> {
     const user = await this.prisma.user.findUnique({
       where: { email, deletedAt: null },
     });
@@ -194,7 +250,7 @@ export class AuthService {
       };
     }
 
-    throw new UnauthorizedException('Invalid credentials');
+    return null;
   }
 
   private generateTokens(payload: JwtPayload): AuthToken {
