@@ -71,6 +71,32 @@ describe('Auth (e2e)', () => {
     expect(res.body.errors[0].message).toMatch(/Invalid credentials/);
   });
 
+  it('locks login for an email after too many attempts, even with the right password', async () => {
+    // The counter lives in Redis, which cleanDatabase() does not reset, so a
+    // per-run email keeps reruns inside the lockout window independent.
+    const email = `locked-${Date.now()}@e2e.com`;
+    await seedOperator({ email, password: 'SecurePass1!' });
+    const attemptLogin = (password: string) =>
+      gqlRequest(
+        app.getHttpServer(),
+        `mutation {
+          login(input: { email: "${email}", password: "${password}" }) {
+            accessToken
+          }
+        }`,
+      );
+
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const res = await attemptLogin('WrongPassword1!');
+      expect(res.body.errors[0].message).toMatch(/Invalid credentials/);
+    }
+
+    const res = await attemptLogin('SecurePass1!');
+
+    expect(res.body.data).toBeNull();
+    expect(res.body.errors[0].extensions.code).toBe('TOO_MANY_REQUESTS');
+  });
+
   it('should reject access to protected query without token', async () => {
     const res = await gqlRequest(
       app.getHttpServer(),
