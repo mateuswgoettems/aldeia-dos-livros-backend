@@ -7,12 +7,12 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { verify, hash, hashSync } from '@node-rs/bcrypt';
-import { Prisma } from '@prisma/client';
+import { Operator, Prisma, User } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { RedisService } from '../../infrastructure/cache/redis.service';
 import { UserService } from '../../user/application/user.service';
-import { JwtPayload } from '../domain/auth-payload.interface';
+import { EntityType, JwtPayload } from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
 import { ChangePasswordInput } from '../presentation/graphql/change-password.input';
 import { SignUpInput } from '../presentation/graphql/sign-up.input';
@@ -35,6 +35,29 @@ const LOGIN_ATTEMPT_WINDOW_SECONDS = 15 * 60;
  * are registered. Same cost factor as the stored hashes.
  */
 const UNKNOWN_ACCOUNT_HASH = hashSync(randomUUID(), 10);
+
+/** The token claims always mirror the account row, never the previous token. */
+function toUserPayload(user: User): JwtPayload {
+  return {
+    sub: user.id,
+    email: user.email,
+    role: user.role,
+    entityType: 'user',
+    mustChangePassword: user.mustChangePassword,
+    tokenVersion: user.tokenVersion,
+  };
+}
+
+function toOperatorPayload(operator: Operator): JwtPayload {
+  return {
+    sub: operator.id,
+    email: operator.email,
+    role: 'OPERATOR',
+    entityType: 'operator',
+    mustChangePassword: false,
+    tokenVersion: operator.tokenVersion,
+  };
+}
 
 @Injectable()
 export class AuthService {
@@ -61,13 +84,7 @@ export class AuthService {
       user = await attempt();
     }
 
-    return this.generateTokens({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-      entityType: 'user',
-      mustChangePassword: false,
-    });
+    return this.generateTokens(toUserPayload(user));
   }
 
   async login(email: string, password: string): Promise<AuthToken> {
@@ -100,98 +117,102 @@ export class AuthService {
   }
 
   async refreshToken(token: string): Promise<AuthToken> {
+    let claims: JwtPayload;
     try {
-      const payload = this.jwtService.verify<JwtPayload>(token, {
+      claims = this.jwtService.verify<JwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
-      });
-      const { sub, email, role, entityType, mustChangePassword } = payload;
-      return this.generateTokens({
-        sub,
-        email,
-        role,
-        entityType,
-        mustChangePassword,
       });
     } catch {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
+
+    // A valid signature is not enough: the account must still exist and still
+    // be on the token's version, and the new claims come from the row, so a
+    // role or mustChangePassword change cannot survive a refresh.
+    const payload = await this.validatePayload(claims);
+    if (!payload) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    return this.generateTokens(payload);
   }
 
   async changePassword(
-    userId: number,
-    entityType: string,
+    accountId: number,
+    entityType: EntityType,
     input: ChangePasswordInput,
   ): Promise<AuthToken> {
     const { currentPassword, newPassword } = input;
 
-    let storedHash: string;
-    let payload: JwtPayload;
+    const account = await this.findAccount(accountId, entityType);
+    if (!account) throw new UnauthorizedException('Invalid current password');
 
-    if (entityType === 'user') {
-      const user = await this.prisma.user.findUnique({
-        where: { id: userId, deletedAt: null },
-      });
-      if (!user) throw new UnauthorizedException('Invalid current password');
-      storedHash = user.passwordHash;
-      payload = {
-        sub: user.id,
-        email: user.email,
-        role: user.role,
-        entityType: 'user',
-        mustChangePassword: false,
-      };
-    } else {
-      const operator = await this.prisma.operator.findUnique({
-        where: { id: userId, deletedAt: null },
-      });
-      if (!operator)
-        throw new UnauthorizedException('Invalid current password');
-      storedHash = operator.passwordHash;
-      payload = {
-        sub: operator.id,
-        email: operator.email,
-        role: 'OPERATOR',
-        entityType: 'operator',
-      };
-    }
-
-    const isValid = await verify(currentPassword, storedHash);
+    const isValid = await verify(currentPassword, account.passwordHash);
     if (!isValid) {
       throw new UnauthorizedException('Invalid current password');
     }
 
     const passwordHash = await hash(newPassword, 10);
     const salt = passwordHash.substring(0, 29);
+    // The bump revokes every token issued before the change — sessions on
+    // other devices included. The fresh pair below keeps this one alive, and
+    // carries the cleared mustChangePassword claim.
+    const revokeOlderTokens = { tokenVersion: { increment: 1 } };
 
     if (entityType === 'user') {
-      await this.prisma.user.update({
-        where: { id: userId },
-        data: { passwordHash, salt, mustChangePassword: false },
+      const user = await this.prisma.user.update({
+        where: { id: accountId },
+        data: {
+          passwordHash,
+          salt,
+          mustChangePassword: false,
+          ...revokeOlderTokens,
+        },
       });
-    } else {
-      await this.prisma.operator.update({
-        where: { id: userId },
-        data: { passwordHash, salt },
-      });
+      return this.generateTokens(toUserPayload(user));
     }
 
-    // Fresh tokens so the cleared mustChangePassword claim takes effect
-    // immediately instead of surviving until the old token expires.
-    return this.generateTokens(payload);
+    const operator = await this.prisma.operator.update({
+      where: { id: accountId },
+      data: { passwordHash, salt, ...revokeOlderTokens },
+    });
+    return this.generateTokens(toOperatorPayload(operator));
   }
 
-  async validatePayload(payload: JwtPayload): Promise<JwtPayload | null> {
-    if (payload.entityType === 'user') {
+  /**
+   * Called on every authenticated request (and on refresh): the token only
+   * says who the account was, the row says who it is now.
+   */
+  async validatePayload(claims: JwtPayload): Promise<JwtPayload | null> {
+    const account = await this.findAccount(claims.sub, claims.entityType);
+    if (!account || account.payload.tokenVersion !== claims.tokenVersion) {
+      return null;
+    }
+    return account.payload;
+  }
+
+  private async findAccount(
+    id: number,
+    entityType: EntityType,
+  ): Promise<{ payload: JwtPayload; passwordHash: string } | null> {
+    if (entityType === 'user') {
       const user = await this.prisma.user.findUnique({
-        where: { id: payload.sub, deletedAt: null },
+        where: { id, deletedAt: null },
       });
-      return user ? payload : null;
+      return user
+        ? { payload: toUserPayload(user), passwordHash: user.passwordHash }
+        : null;
     }
 
     const operator = await this.prisma.operator.findUnique({
-      where: { id: payload.sub, deletedAt: null },
+      where: { id, deletedAt: null },
     });
-    return operator ? payload : null;
+    return operator
+      ? {
+          payload: toOperatorPayload(operator),
+          passwordHash: operator.passwordHash,
+        }
+      : null;
   }
 
   /**
@@ -222,16 +243,7 @@ export class AuthService {
     });
 
     if (user) {
-      return {
-        payload: {
-          sub: user.id,
-          email: user.email,
-          role: user.role,
-          entityType: 'user',
-          mustChangePassword: user.mustChangePassword,
-        },
-        passwordHash: user.passwordHash,
-      };
+      return { payload: toUserPayload(user), passwordHash: user.passwordHash };
     }
 
     const operator = await this.prisma.operator.findUnique({
@@ -240,12 +252,7 @@ export class AuthService {
 
     if (operator) {
       return {
-        payload: {
-          sub: operator.id,
-          email: operator.email,
-          role: 'OPERATOR',
-          entityType: 'operator',
-        },
+        payload: toOperatorPayload(operator),
         passwordHash: operator.passwordHash,
       };
     }

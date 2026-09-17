@@ -11,6 +11,7 @@ describe('toReturnObject', () => {
     fullName: 'Grace Hopper',
     passwordHash: 'hashed',
     salt: 'salt',
+    tokenVersion: 0,
     confirmationToken: null,
     recoverToken: null,
     createdAt: now,
