@@ -120,6 +120,26 @@ describe('UserService', () => {
       expect(updateCall.data.password).toBeUndefined();
       expect(updateCall.data.passwordHash).toBeUndefined();
     });
+
+    it('revokes the tokens issued before a password reset', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+
+      await service.update(1, { password: 'NewPass1!' });
+
+      const updateCall = mockPrisma.user.update.mock.calls[0][0];
+      expect(updateCall.data.tokenVersion).toEqual({ increment: 1 });
+    });
+
+    it('leaves the token version alone when the password is untouched', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+
+      await service.update(1, { fullName: 'Alice Updated' });
+
+      const updateCall = mockPrisma.user.update.mock.calls[0][0];
+      expect(updateCall.data.tokenVersion).toBeUndefined();
+    });
   });
 
   describe('remove', () => {
