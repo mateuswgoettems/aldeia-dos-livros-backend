@@ -58,6 +58,9 @@ export class OperatorService {
       const passwordHash = await hash(password, 10);
       updateData.passwordHash = passwordHash;
       updateData.salt = passwordHash.substring(0, 29);
+      // Same rule as for users: a reset password revokes the sessions the old
+      // one opened.
+      updateData.tokenVersion = { increment: 1 };
     }
 
     return this.prisma.operator.update({ where: { id }, data: updateData });
