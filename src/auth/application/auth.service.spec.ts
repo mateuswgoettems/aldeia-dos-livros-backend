@@ -1,10 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { hashSync } from '@node-rs/bcrypt';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { RedisService } from '../../infrastructure/cache/redis.service';
 import { UserService } from '../../user/application/user.service';
 import { Prisma, UserRole } from '@prisma/client';
 
@@ -12,6 +17,25 @@ const mockPrisma = {
   user: { findUnique: jest.fn(), update: jest.fn() },
   operator: { findUnique: jest.fn(), update: jest.fn() },
 };
+
+const mockRedisMulti = {
+  set: jest.fn().mockReturnThis(),
+  incr: jest.fn().mockReturnThis(),
+  exec: jest.fn(),
+};
+
+const mockRedis = {
+  multi: jest.fn(() => mockRedisMulti),
+  del: jest.fn(),
+};
+
+/** Makes the next login attempt count as the `attempt`-th one in its window. */
+function givenLoginAttempt(attempt: number) {
+  mockRedisMulti.exec.mockResolvedValue([
+    [null, 'OK'],
+    [null, attempt],
+  ]);
+}
 
 const mockUserService = {
   create: jest.fn(),
@@ -32,10 +56,12 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    givenLoginAttempt(1);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: RedisService, useValue: mockRedis },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfig },
         { provide: UserService, useValue: mockUserService },
@@ -134,6 +160,89 @@ describe('AuthService', () => {
       await expect(
         service.login('user@test.com', 'wrong_password'),
       ).rejects.toThrow(UnauthorizedException);
+    });
+
+    describe('attempt limit', () => {
+      const validUser = {
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        deletedAt: null,
+      };
+
+      it('counts every attempt per lowercased email in a window that expires', async () => {
+        mockPrisma.user.findUnique.mockResolvedValue(null);
+        mockPrisma.operator.findUnique.mockResolvedValue(null);
+
+        await expect(service.login('Nope@Test.com', 'pw')).rejects.toThrow(
+          UnauthorizedException,
+        );
+
+        const key = 'auth:login-attempts:nope@test.com';
+        expect(mockRedisMulti.set).toHaveBeenCalledWith(
+          key,
+          0,
+          'EX',
+          15 * 60,
+          'NX',
+        );
+        expect(mockRedisMulti.incr).toHaveBeenCalledWith(key);
+      });
+
+      it('still allows the fifth attempt in the window', async () => {
+        givenLoginAttempt(5);
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        const result = await service.login('user@test.com', 'password123');
+
+        expect(result.accessToken).toBe('signed_token');
+      });
+
+      it('rejects with 429 past the fifth attempt, even with the right password, without looking up the account', async () => {
+        givenLoginAttempt(6);
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        const error: unknown = await service
+          .login('user@test.com', 'password123')
+          .catch((err: unknown) => err);
+
+        expect(error).toBeInstanceOf(HttpException);
+        expect((error as HttpException).getStatus()).toBe(
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+        expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+      });
+
+      it('resets the counter after a successful login', async () => {
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        await service.login('User@Test.com', 'password123');
+
+        expect(mockRedis.del).toHaveBeenCalledWith(
+          'auth:login-attempts:user@test.com',
+        );
+      });
+
+      it('keeps the counter after a failed login', async () => {
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        await expect(
+          service.login('user@test.com', 'wrong_password'),
+        ).rejects.toThrow(UnauthorizedException);
+
+        expect(mockRedis.del).not.toHaveBeenCalled();
+      });
+
+      it('fails closed when the counter transaction does not report a count', async () => {
+        mockRedisMulti.exec.mockResolvedValue(null);
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        await expect(
+          service.login('user@test.com', 'password123'),
+        ).rejects.toThrow();
+        expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+      });
     });
   });
 

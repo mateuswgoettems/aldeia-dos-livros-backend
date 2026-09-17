@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { HttpStatus, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
@@ -74,6 +74,23 @@ import { StatsModule } from './stats/stats.module';
       introspection: process.env.GRAPHQL_INTROSPECTION === 'true',
       csrfPrevention: process.env.GRAPHQL_INTROSPECTION !== 'true',
       context: ({ req }: { req: Request }) => ({ req }),
+      // Nest only maps 400/401/403/422 to GraphQL codes and reports any other
+      // HttpException as INTERNAL_SERVER_ERROR, with the real status left in
+      // extensions.status. Name the code after that status instead (e.g.
+      // NOT_FOUND, TOO_MANY_REQUESTS) so clients can tell them apart.
+      formatError: (formattedError) => {
+        const { code, status } = formattedError.extensions ?? {};
+        const statusName =
+          typeof status === 'number' ? HttpStatus[status] : undefined;
+        if (code !== 'INTERNAL_SERVER_ERROR' || !statusName) {
+          return formattedError;
+        }
+        return {
+          ...formattedError,
+          message: formattedError.message,
+          extensions: { ...formattedError.extensions, code: statusName },
+        };
+      },
     }),
 
     ThrottlerModule.forRootAsync({
