@@ -125,6 +125,24 @@ describe('AuthService', () => {
       );
     });
 
+    it("signs the account's token version into the tokens", async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        tokenVersion: 7,
+        deletedAt: null,
+      });
+
+      await service.login('user@test.com', 'password123');
+
+      expect(mockJwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ tokenVersion: 7 }),
+        expect.anything(),
+      );
+    });
+
     it('returns mustChangePassword=false for operators', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
       mockPrisma.operator.findUnique.mockResolvedValue({
@@ -247,12 +265,23 @@ describe('AuthService', () => {
   });
 
   describe('refreshToken', () => {
+    const claims = {
+      sub: 1,
+      email: 'user@test.com',
+      role: UserRole.STUDENT,
+      entityType: 'user',
+      tokenVersion: 2,
+    };
+
     it('should return new tokens for a valid refresh token', async () => {
-      mockJwtService.verify.mockReturnValue({
-        sub: 1,
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
         email: 'user@test.com',
         role: UserRole.STUDENT,
-        entityType: 'user',
+        mustChangePassword: false,
+        tokenVersion: 2,
+        deletedAt: null,
       });
 
       const result = await service.refreshToken('valid_refresh_token');
@@ -260,13 +289,18 @@ describe('AuthService', () => {
       expect(result.accessToken).toBe('signed_token');
     });
 
-    it('keeps the mustChangePassword claim across refresh', async () => {
+    it('takes mustChangePassword from the account, not from the old token', async () => {
       mockJwtService.verify.mockReturnValue({
-        sub: 1,
+        ...claims,
+        mustChangePassword: false,
+      });
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
         email: 'user@test.com',
         role: UserRole.STUDENT,
-        entityType: 'user',
         mustChangePassword: true,
+        tokenVersion: 2,
+        deletedAt: null,
       });
 
       const result = await service.refreshToken('valid_refresh_token');
@@ -275,6 +309,31 @@ describe('AuthService', () => {
       expect(mockJwtService.sign).toHaveBeenCalledWith(
         expect.objectContaining({ mustChangePassword: true }),
         expect.anything(),
+      );
+    });
+
+    it('rejects a refresh token whose version the account has moved past', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+        tokenVersion: 3,
+        deletedAt: null,
+      });
+
+      await expect(service.refreshToken('stale_token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('rejects a refresh token for an account that no longer exists', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.refreshToken('orphan_token')).rejects.toThrow(
+        UnauthorizedException,
       );
     });
 
@@ -304,6 +363,7 @@ describe('AuthService', () => {
         email: 'novo@test.com',
         role: UserRole.STUDENT,
         mustChangePassword: false,
+        tokenVersion: 0,
       });
 
       const result = await service.signUp(signUpInput);
@@ -356,7 +416,13 @@ describe('AuthService', () => {
         mustChangePassword: true,
         deletedAt: null,
       });
-      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+        tokenVersion: 4,
+      });
 
       const result = await service.changePassword(1, 'user', {
         currentPassword: 'password123',
@@ -373,20 +439,64 @@ describe('AuthService', () => {
       expect(result.mustChangePassword).toBe(false);
     });
 
-    it('returns fresh tokens for operators without a mustChangePassword flag', async () => {
+    it('revokes the tokens issued before the change and signs the new version', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        mustChangePassword: false,
+        tokenVersion: 3,
+        deletedAt: null,
+      });
+      mockPrisma.user.update.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+        tokenVersion: 4,
+      });
+
+      await service.changePassword(1, 'user', {
+        currentPassword: 'password123',
+        newPassword: 'Newpass@1',
+      });
+
+      expect(mockPrisma.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ tokenVersion: { increment: 1 } }),
+        }),
+      );
+      expect(mockJwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ tokenVersion: 4 }),
+        expect.anything(),
+      );
+    });
+
+    it('returns fresh tokens for operators and revokes their older ones', async () => {
       mockPrisma.operator.findUnique.mockResolvedValue({
         id: 2,
         email: 'op@test.com',
         passwordHash,
+        tokenVersion: 0,
         deletedAt: null,
       });
-      mockPrisma.operator.update.mockResolvedValue({ id: 2 });
+      mockPrisma.operator.update.mockResolvedValue({
+        id: 2,
+        email: 'op@test.com',
+        tokenVersion: 1,
+      });
 
       const result = await service.changePassword(2, 'operator', {
         currentPassword: 'password123',
         newPassword: 'Newpass@1',
       });
 
+      expect(mockPrisma.operator.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ tokenVersion: { increment: 1 } }),
+        }),
+      );
       expect(result.entityType).toBe('operator');
       expect(result.role).toBe('OPERATOR');
       expect(result.mustChangePassword).toBe(false);
@@ -413,29 +523,74 @@ describe('AuthService', () => {
   });
 
   describe('validatePayload', () => {
+    const claims = {
+      sub: 1,
+      email: 'u@test.com',
+      role: 'STUDENT',
+      entityType: 'user' as const,
+      tokenVersion: 1,
+    };
+
     it('should return payload when user exists', async () => {
-      mockPrisma.user.findUnique.mockResolvedValue({ id: 1 });
-
-      const payload = {
-        sub: 1,
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
         email: 'u@test.com',
-        role: 'STUDENT',
-        entityType: 'user' as const,
-      };
-      const result = await service.validatePayload(payload);
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+        tokenVersion: 1,
+        deletedAt: null,
+      });
 
-      expect(result).toEqual(payload);
+      const result = await service.validatePayload(claims);
+
+      expect(result).toEqual({ ...claims, mustChangePassword: false });
+    });
+
+    it('rebuilds the payload from the account instead of trusting the token', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'u@test.com',
+        role: UserRole.STAFF,
+        mustChangePassword: true,
+        tokenVersion: 1,
+        deletedAt: null,
+      });
+
+      const result = await service.validatePayload({
+        ...claims,
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+      });
+
+      expect(result).toMatchObject({
+        role: UserRole.STAFF,
+        mustChangePassword: true,
+      });
     });
 
     it('should return null when user is not found', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
       const result = await service.validatePayload({
+        ...claims,
         sub: 99,
         email: 'ghost@test.com',
-        role: 'STUDENT',
-        entityType: 'user',
       });
+
+      expect(result).toBeNull();
+    });
+
+    it('returns null when the account has moved past the token version', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'u@test.com',
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+        tokenVersion: 2,
+        deletedAt: null,
+      });
+
+      const result = await service.validatePayload(claims);
 
       expect(result).toBeNull();
     });
