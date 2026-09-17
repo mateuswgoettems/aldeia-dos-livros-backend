@@ -8,6 +8,7 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { hashSync } from '@node-rs/bcrypt';
 import { AuthService } from './auth.service';
+import { JwtPayload } from '../domain/auth-payload.interface';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { RedisService } from '../../infrastructure/cache/redis.service';
 import { UserService } from '../../user/application/user.service';
@@ -27,6 +28,8 @@ const mockRedisMulti = {
 const mockRedis = {
   multi: jest.fn(() => mockRedisMulti),
   del: jest.fn(),
+  set: jest.fn(),
+  exists: jest.fn(),
 };
 
 /** Makes the next login attempt count as the `attempt`-th one in its window. */
@@ -48,7 +51,9 @@ const mockJwtService = {
 
 const mockConfig = {
   getOrThrow: jest.fn().mockReturnValue('secret'),
-  get: jest.fn().mockReturnValue('15m'),
+  get: jest.fn((key: string) =>
+    key === 'JWT_REFRESH_EXPIRATION' ? '7d' : '15m',
+  ),
 };
 
 describe('AuthService', () => {
@@ -57,6 +62,7 @@ describe('AuthService', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     givenLoginAttempt(1);
+    mockRedis.exists.mockResolvedValue(0);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -123,6 +129,28 @@ describe('AuthService', () => {
         expect.objectContaining({ mustChangePassword: true }),
         expect.anything(),
       );
+    });
+
+    it('starts a session of its own, so logging out elsewhere does not log this one out', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        passwordHash,
+        tokenVersion: 0,
+        deletedAt: null,
+      });
+
+      await service.login('user@test.com', 'password123');
+      await service.login('user@test.com', 'password123');
+
+      const sessionIds = mockJwtService.sign.mock.calls.map(
+        ([payload]: [{ sid: string }]) => payload.sid,
+      );
+      expect(sessionIds.every((sid) => typeof sid === 'string' && sid)).toBe(
+        true,
+      );
+      expect(new Set(sessionIds).size).toBe(2);
     });
 
     it("signs the account's token version into the tokens", async () => {
@@ -264,6 +292,52 @@ describe('AuthService', () => {
     });
   });
 
+  describe('logout', () => {
+    const session = {
+      sub: 1,
+      email: 'user@test.com',
+      role: UserRole.STUDENT,
+      entityType: 'user' as const,
+      tokenVersion: 1,
+      sid: 'session-abc',
+    };
+
+    it('revokes the session for as long as its refresh token could live', async () => {
+      await service.logout(session);
+
+      expect(mockRedis.set).toHaveBeenCalledWith(
+        'auth:revoked-session:session-abc',
+        '1',
+        'EX',
+        7 * 24 * 60 * 60,
+      );
+    });
+
+    it('stops the revoked session from validating, leaving the account alone', async () => {
+      mockRedis.exists.mockResolvedValue(1);
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+        tokenVersion: 1,
+        deletedAt: null,
+      });
+
+      expect(await service.validatePayload(session)).toBeNull();
+      expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a token that carries no session id', async () => {
+      const legacyToken: Partial<JwtPayload> = { ...session };
+      delete legacyToken.sid;
+
+      expect(
+        await service.validatePayload(legacyToken as JwtPayload),
+      ).toBeNull();
+    });
+  });
+
   describe('refreshToken', () => {
     const claims = {
       sub: 1,
@@ -271,6 +345,7 @@ describe('AuthService', () => {
       role: UserRole.STUDENT,
       entityType: 'user',
       tokenVersion: 2,
+      sid: 'session-abc',
     };
 
     it('should return new tokens for a valid refresh token', async () => {
@@ -287,6 +362,25 @@ describe('AuthService', () => {
       const result = await service.refreshToken('valid_refresh_token');
 
       expect(result.accessToken).toBe('signed_token');
+    });
+
+    it('keeps the session id, so a logout still reaches the refreshed pair', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue({
+        id: 1,
+        email: 'user@test.com',
+        role: UserRole.STUDENT,
+        mustChangePassword: false,
+        tokenVersion: 2,
+        deletedAt: null,
+      });
+
+      await service.refreshToken('valid_refresh_token');
+
+      expect(mockJwtService.sign).toHaveBeenCalledWith(
+        expect.objectContaining({ sid: 'session-abc' }),
+        expect.anything(),
+      );
     });
 
     it('takes mustChangePassword from the account, not from the old token', async () => {
@@ -529,6 +623,7 @@ describe('AuthService', () => {
       role: 'STUDENT',
       entityType: 'user' as const,
       tokenVersion: 1,
+      sid: 'session-abc',
     };
 
     it('should return payload when user exists', async () => {

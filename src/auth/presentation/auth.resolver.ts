@@ -28,6 +28,14 @@ export class AuthResolver {
     return this.authService.refreshToken(token);
   }
 
+  @Mutation(() => Boolean, {
+    description: "Revokes the caller's session. Other devices stay signed in.",
+  })
+  @UseGuards(GqlAuthGuard)
+  logout(@CurrentUser() currentUser: JwtPayload): Promise<boolean> {
+    return this.authService.logout(currentUser);
+  }
+
   @Mutation(() => AuthToken)
   @UseGuards(GqlAuthGuard)
   changePassword(
