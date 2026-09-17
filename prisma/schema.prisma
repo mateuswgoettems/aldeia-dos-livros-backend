@@ -41,6 +41,8 @@ model User {
   salt              String
   role              UserRole  @default(STUDENT)
   mustChangePassword Boolean  @default(false)
+  /// Bumped to revoke every access/refresh token issued before the change.
+  tokenVersion      Int       @default(0)
   profession        String?   @db.VarChar(50)
   gender            String?   @db.VarChar(2)
   streetAddress     String?   @db.VarChar(50)
@@ -68,6 +70,8 @@ model Operator {
   fullName          String    @db.VarChar(60)
   passwordHash      String    @db.VarChar(64)
   salt              String
+  /// Bumped to revoke every access/refresh token issued before the change.
+  tokenVersion      Int       @default(0)
   confirmationToken String?   @db.VarChar(64)
   recoverToken      String?   @db.VarChar(64)
   loans             Loan[]

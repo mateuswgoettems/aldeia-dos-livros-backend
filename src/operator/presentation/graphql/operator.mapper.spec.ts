@@ -11,6 +11,7 @@ describe('toOperatorObject', () => {
     fullName: 'Grace Hopper',
     passwordHash: 'hashed-secret',
     salt: 'salty',
+    tokenVersion: 0,
     confirmationToken: 'confirm-token',
     recoverToken: 'recover-token',
     createdAt: now,
