@@ -97,6 +97,100 @@ describe('Auth (e2e)', () => {
     expect(res.body.errors[0].extensions.code).toBe('TOO_MANY_REQUESTS');
   });
 
+  it('revokes the tokens issued before the account changed its own password', async () => {
+    await seedUser({ email: 'rotate@e2e.com', password: 'SecurePass1!' });
+
+    const loginRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "rotate@e2e.com", password: "SecurePass1!" }) {
+          accessToken
+          refreshToken
+        }
+      }`,
+    );
+    const { accessToken, refreshToken } = loginRes.body.data.login;
+
+    await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        changePassword(input: {
+          currentPassword: "SecurePass1!"
+          newPassword: "NewSecure2@"
+        }) {
+          accessToken
+        }
+      }`,
+      undefined,
+      accessToken,
+    );
+
+    const meRes = await gqlRequest(
+      app.getHttpServer(),
+      `query { me { id } }`,
+      undefined,
+      accessToken,
+    );
+    expect(meRes.body.errors[0].message).toMatch(/Unauthorized/i);
+
+    const refreshRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        refreshToken(token: "${refreshToken}") { accessToken }
+      }`,
+    );
+    expect(refreshRes.body.errors[0].message).toMatch(
+      /Invalid or expired refresh token/i,
+    );
+  });
+
+  it("revokes a user's tokens when an operator resets their password", async () => {
+    const user = await seedUser({
+      email: 'reset@e2e.com',
+      password: 'SecurePass1!',
+    });
+    await seedOperator({ email: 'op-reset@e2e.com', password: 'SecurePass1!' });
+
+    const userToken = (
+      await gqlRequest(
+        app.getHttpServer(),
+        `mutation {
+          login(input: { email: "reset@e2e.com", password: "SecurePass1!" }) {
+            accessToken
+          }
+        }`,
+      )
+    ).body.data.login.accessToken;
+    const operatorToken = (
+      await gqlRequest(
+        app.getHttpServer(),
+        `mutation {
+          login(input: { email: "op-reset@e2e.com", password: "SecurePass1!" }) {
+            accessToken
+          }
+        }`,
+      )
+    ).body.data.login.accessToken;
+
+    const resetRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        updateUser(id: ${user.id}, input: { password: "Reset@1234" }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+    expect(resetRes.body.errors).toBeUndefined();
+
+    const meRes = await gqlRequest(
+      app.getHttpServer(),
+      `query { me { id } }`,
+      undefined,
+      userToken,
+    );
+    expect(meRes.body.errors[0].message).toMatch(/Unauthorized/i);
+  });
+
   it('should reject access to protected query without token', async () => {
     const res = await gqlRequest(
       app.getHttpServer(),
