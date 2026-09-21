@@ -28,15 +28,32 @@ describe('CopyService', () => {
     service = module.get<CopyService>(CopyService);
   });
 
-  it('findAll returns copies, optionally filtered by status', async () => {
+  it('findAll scopes to one publication, optionally filtered by status', async () => {
     mockPrisma.copy.findMany.mockResolvedValue([
       { id: 1, status: CopyStatus.AVAILABLE },
     ]);
-    const result = await service.findAll(CopyStatus.AVAILABLE);
+
+    const result = await service.findAll(7, CopyStatus.AVAILABLE);
+
     expect(result).toHaveLength(1);
     expect(mockPrisma.copy.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ status: CopyStatus.AVAILABLE }),
+        where: expect.objectContaining({
+          publicationId: 7,
+          status: CopyStatus.AVAILABLE,
+        }),
+      }),
+    );
+  });
+
+  it('findAll still scopes to the publication when no status is given', async () => {
+    mockPrisma.copy.findMany.mockResolvedValue([]);
+
+    await service.findAll(7);
+
+    expect(mockPrisma.copy.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ publicationId: 7 }),
       }),
     );
   });
