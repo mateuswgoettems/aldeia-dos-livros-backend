@@ -11,6 +11,7 @@ import { redisInsStore } from 'cache-manager-ioredis-yet';
 import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
 import { trace, context } from '@opentelemetry/api';
 
+import { depthLimit } from './common/graphql/depth-limit.rule';
 import { PrismaModule } from './infrastructure/database/prisma.module';
 import { RedisModule } from './infrastructure/cache/redis.module';
 import { RedisService } from './infrastructure/cache/redis.service';
@@ -73,6 +74,14 @@ import { StatsModule } from './stats/stats.module';
       sortSchema: true,
       introspection: process.env.GRAPHQL_INTROSPECTION === 'true',
       csrfPrevention: process.env.GRAPHQL_INTROSPECTION !== 'true',
+      // No type currently points back at an ancestor, so depth is already
+      // bounded at about 6. This keeps the ceiling in place once one does —
+      // Publication.copies or User.loans would be natural to add, and either
+      // makes arbitrarily deep queries possible. The app's own deepest query
+      // is 5 levels.
+      validationRules: [
+        depthLimit(parseInt(process.env.GRAPHQL_MAX_DEPTH ?? '10', 10)),
+      ],
       context: ({ req }: { req: Request }) => ({ req }),
       // Nest only maps 400/401/403/422 to GraphQL codes and reports any other
       // HttpException as INTERNAL_SERVER_ERROR, with the real status left in
