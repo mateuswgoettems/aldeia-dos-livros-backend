@@ -31,9 +31,14 @@ export class LoanFilterInput {
 
 @InputType()
 export class CreateLoanInput {
-  @Field(() => Int)
+  @Field(() => Int, {
+    nullable: true,
+    deprecationReason:
+      'Ignored. The server now records the operator from the authenticated session.',
+  })
+  @IsOptional()
   @IsInt()
-  operatorId: number;
+  operatorId?: number;
 
   @Field(() => Int)
   @IsInt()
