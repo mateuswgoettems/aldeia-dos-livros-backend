@@ -54,14 +54,26 @@ describe('Public catalog (e2e)', () => {
     expect(res.body.data.publications.items[0].title).toBe('Dom Casmurro');
   });
 
-  it('lists copies without any token', async () => {
+  it('lists the copies of a publication without any token', async () => {
+    const publicationId = (await prismaTest.publication.findFirst())!.id;
+
     const res = await gqlRequest(
       app.getHttpServer(),
-      `query { copies { id code status } }`,
+      `query { copies(filter: { publicationId: ${publicationId} }) { id code status } }`,
     );
 
     expect(res.body.errors).toBeUndefined();
     expect(res.body.data.copies).toHaveLength(1);
+  });
+
+  it('refuses to list every copy in the library', async () => {
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `query { copies { id } }`,
+    );
+
+    expect(res.body.errors[0].message).toMatch(/requires filter.publicationId/);
+    expect(res.body.errors[0].extensions.code).toBe('BAD_REQUEST');
   });
 
   it('still rejects catalog mutations without an operator token', async () => {
