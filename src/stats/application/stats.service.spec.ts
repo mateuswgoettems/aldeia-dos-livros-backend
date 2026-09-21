@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { CopyStatus } from '@prisma/client';
 import { StatsService } from './stats.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 
@@ -24,12 +25,29 @@ describe('StatsService', () => {
 
   it('aggregates catalog and reader counts', async () => {
     mockPrisma.publication.count.mockResolvedValue(8);
-    mockPrisma.copy.count.mockResolvedValue(19);
+    mockPrisma.copy.count.mockResolvedValueOnce(19).mockResolvedValueOnce(12);
     mockPrisma.user.count.mockResolvedValue(3);
 
     const result = await service.get();
 
-    expect(result).toEqual({ publications: 8, copies: 19, activeReaders: 3 });
+    expect(result).toEqual({
+      publications: 8,
+      copies: 19,
+      availableCopies: 12,
+      activeReaders: 3,
+    });
+  });
+
+  it('counts available copies with a query instead of reading the rows', async () => {
+    mockPrisma.publication.count.mockResolvedValue(0);
+    mockPrisma.copy.count.mockResolvedValue(0);
+    mockPrisma.user.count.mockResolvedValue(0);
+
+    await service.get();
+
+    expect(mockPrisma.copy.count).toHaveBeenCalledWith({
+      where: { deletedAt: null, status: CopyStatus.AVAILABLE },
+    });
   });
 
   it('excludes soft-deleted rows and inactive readers', async () => {
