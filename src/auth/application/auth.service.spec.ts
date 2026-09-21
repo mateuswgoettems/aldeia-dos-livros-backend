@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import {
+  ForbiddenException,
   HttpException,
   HttpStatus,
   UnauthorizedException,
@@ -596,7 +597,7 @@ describe('AuthService', () => {
       expect(result.mustChangePassword).toBe(false);
     });
 
-    it('rejects an invalid current password', async () => {
+    it('rejects an invalid current password as forbidden, not unauthenticated', async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 1,
         email: 'user@test.com',
@@ -606,13 +607,26 @@ describe('AuthService', () => {
         deletedAt: null,
       });
 
+      // The session is fine, the typed password is not — a client has to be
+      // able to tell that apart from a session that stopped being valid.
       await expect(
         service.changePassword(1, 'user', {
           currentPassword: 'wrong',
           newPassword: 'Newpass@1',
         }),
-      ).rejects.toThrow(UnauthorizedException);
+      ).rejects.toThrow(ForbiddenException);
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a session whose account is gone as unauthenticated', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.changePassword(1, 'user', {
+          currentPassword: 'password123',
+          newPassword: 'Newpass@1',
+        }),
+      ).rejects.toThrow(UnauthorizedException);
     });
   });
 
