@@ -12,6 +12,9 @@ export class LibraryStatsObject {
   @Field(() => Int)
   copies: number;
 
+  @Field(() => Int, { description: 'Copies free to lend right now.' })
+  availableCopies: number;
+
   @Field(() => Int)
   activeReaders: number;
 }
