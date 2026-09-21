@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CopyStatus } from '@prisma/client';
+import { CopyStatus, Prisma } from '@prisma/client';
 import { ReturnService } from './return.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 
@@ -16,10 +16,9 @@ const mockPrisma = {
   $transaction: jest.fn(),
 };
 
-const createInput = {
-  loanId: 1,
-  operatorId: 1,
-};
+const createInput = { loanId: 1 };
+
+const SESSION_OPERATOR_ID = 7;
 
 describe('ReturnService', () => {
   let service: ReturnService;
@@ -46,10 +45,67 @@ describe('ReturnService', () => {
       const mockReturn = { id: 1, loanId: 1 };
       mockPrisma.$transaction.mockResolvedValue([mockReturn, {}]);
 
-      const result = await service.create(createInput);
+      const result = await service.create(createInput, SESSION_OPERATOR_ID);
 
       expect(result).toEqual(mockReturn);
       expect(mockPrisma.$transaction).toHaveBeenCalled();
+    });
+
+    it('records the operator from the session, not one sent by the client', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue({
+        id: 1,
+        copyId: 5,
+        return: null,
+      });
+      mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+        Promise.all(ops),
+      );
+      mockPrisma.return.create.mockResolvedValue({ id: 1 });
+      mockPrisma.copy.update.mockResolvedValue({});
+
+      await service.create(
+        { ...createInput, operatorId: 999 },
+        SESSION_OPERATOR_ID,
+      );
+
+      expect(mockPrisma.return.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ operatorId: SESSION_OPERATOR_ID }),
+        }),
+      );
+    });
+
+    it('turns a return that lost the race into the already-returned error', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue({
+        id: 1,
+        copyId: 5,
+        return: null,
+      });
+      // Both requests read a loan with no return; the unique loanId is what
+      // stops the second one, and it must not surface as a server error.
+      mockPrisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('unique constraint', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('propagates other database errors untouched', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue({
+        id: 1,
+        copyId: 5,
+        return: null,
+      });
+      mockPrisma.$transaction.mockRejectedValue(new Error('connection lost'));
+
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow('connection lost');
     });
 
     it('create sets returnDate and returnTime from the current server time, ignoring any client-supplied date', async () => {
@@ -65,7 +121,7 @@ describe('ReturnService', () => {
       mockPrisma.return.create.mockResolvedValue({ id: 1 });
       mockPrisma.copy.update.mockResolvedValue({});
 
-      await service.create({ loanId: 1, operatorId: 2 } as never);
+      await service.create({ loanId: 1 }, SESSION_OPERATOR_ID);
 
       expect(mockPrisma.return.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -80,9 +136,9 @@ describe('ReturnService', () => {
 
     it('should throw NotFoundException when loan does not exist', async () => {
       mockPrisma.loan.findFirst.mockResolvedValue(null);
-      await expect(service.create(createInput)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('should throw BadRequestException when loan already returned', async () => {
@@ -92,9 +148,9 @@ describe('ReturnService', () => {
         return: { id: 99 },
         copy: { status: CopyStatus.AVAILABLE },
       });
-      await expect(service.create(createInput)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
