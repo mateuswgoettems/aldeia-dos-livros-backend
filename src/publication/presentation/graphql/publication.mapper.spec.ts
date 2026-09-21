@@ -52,6 +52,23 @@ describe('toPublicationObject', () => {
     authors: [link],
   };
 
+  it('passes the copy counts through when the service attached them', () => {
+    const result = toPublicationObject({
+      ...base,
+      totalCopies: 3,
+      availableCopies: 1,
+    });
+
+    expect(result).toMatchObject({ totalCopies: 3, availableCopies: 1 });
+  });
+
+  it('leaves the counts undefined for a nested publication that has none', () => {
+    const result = toPublicationObject(base);
+
+    expect(result.totalCopies).toBeUndefined();
+    expect(result.availableCopies).toBeUndefined();
+  });
+
   it('flattens the N:N junction into plain authors', () => {
     const result = toPublicationObject(base);
 
