@@ -54,13 +54,14 @@ describe('Library stats (e2e)', () => {
 
     const res = await gqlRequest(
       app.getHttpServer(),
-      `query { libraryStats { publications copies activeReaders } }`,
+      `query { libraryStats { publications copies availableCopies activeReaders } }`,
     );
 
     expect(res.body.errors).toBeUndefined();
     expect(res.body.data.libraryStats).toEqual({
       publications: 1,
       copies: 2,
+      availableCopies: 2,
       activeReaders: 1,
     });
   });
