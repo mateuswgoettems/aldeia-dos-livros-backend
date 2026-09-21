@@ -34,6 +34,20 @@ export class PublicationObject {
   @Field(() => [AuthorObject], { nullable: true })
   authors?: AuthorObject[];
 
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Copies that exist, not counting deleted ones. Present on the publication queries; null when this publication comes nested inside another object.',
+  })
+  totalCopies?: number;
+
+  @Field(() => Int, {
+    nullable: true,
+    description:
+      'Copies free to lend right now. Present on the publication queries; null when this publication comes nested inside another object.',
+  })
+  availableCopies?: number;
+
   @Field()
   createdAt: Date;
 

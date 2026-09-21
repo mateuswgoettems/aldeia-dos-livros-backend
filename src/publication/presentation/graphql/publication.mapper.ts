@@ -20,8 +20,18 @@ export type PublicationWithRelations = Publication & {
   copies?: Copy[];
 };
 
+/**
+ * Counted by the service on the publication queries. A publication that comes
+ * nested inside another object (a copy, say) carries no counts, so both the
+ * mapper input and the GraphQL fields treat them as optional.
+ */
+export type CopyCounts = {
+  totalCopies: number;
+  availableCopies: number;
+};
+
 export function toPublicationObject(
-  entity: PublicationWithRelations,
+  entity: PublicationWithRelations & Partial<CopyCounts>,
 ): PublicationObject {
   return {
     id: entity.id,
@@ -37,6 +47,8 @@ export function toPublicationObject(
       : undefined,
     // The N:N junction is flattened to the underlying authors for the API.
     authors: entity.authors?.map((link) => toAuthorObject(link.author)),
+    totalCopies: entity.totalCopies,
+    availableCopies: entity.availableCopies,
     createdAt: entity.createdAt,
     updatedAt: entity.updatedAt,
   };

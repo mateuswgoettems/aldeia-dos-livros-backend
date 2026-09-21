@@ -16,6 +16,7 @@ import {
   toPaginatedResult,
 } from '../../common/pagination/pagination.utils';
 import { StorageService } from '../../storage/storage.service';
+import { CopyCounts } from '../presentation/graphql/publication.mapper';
 
 @Injectable()
 export class PublicationService {
@@ -56,7 +57,11 @@ export class PublicationService {
       }),
       this.prisma.publication.count({ where }),
     ]);
-    return toPaginatedResult(items, total, pagination);
+    return toPaginatedResult(
+      await this.withCopyCounts(items),
+      total,
+      pagination,
+    );
   }
 
   async findOne(id: number) {
@@ -69,7 +74,52 @@ export class PublicationService {
       },
     });
     if (!pub) throw new NotFoundException(`Publication #${id} not found`);
-    return pub;
+    return this.withCopyCount(pub);
+  }
+
+  /**
+   * Attaches how many copies each publication has, and how many are free to
+   * lend. One grouped query covers the whole page — clients used to read the
+   * entire `copies` table to work this out.
+   */
+  private async withCopyCounts<T extends { id: number }>(
+    publications: T[],
+  ): Promise<(T & CopyCounts)[]> {
+    if (publications.length === 0) return [];
+
+    const byStatus = await this.prisma.copy.groupBy({
+      by: ['publicationId', 'status'],
+      where: {
+        publicationId: {
+          in: publications.map((publication) => publication.id),
+        },
+        deletedAt: null,
+      },
+      _count: { _all: true },
+    });
+
+    return publications.map((publication) => {
+      const rows = byStatus.filter(
+        (row) => row.publicationId === publication.id,
+      );
+      const countOf = (rows: typeof byStatus) =>
+        rows.reduce((sum, row) => sum + row._count._all, 0);
+
+      return {
+        ...publication,
+        totalCopies: countOf(rows),
+        availableCopies: countOf(
+          rows.filter((row) => row.status === CopyStatus.AVAILABLE),
+        ),
+      };
+    });
+  }
+
+  private async withCopyCount<T extends { id: number }>(
+    publication: T,
+  ): Promise<T & CopyCounts> {
+    const [withCounts] = await this.withCopyCounts([publication]);
+    return withCounts;
   }
 
   private assertHasAuthors(authors: { authorId: number }[] | undefined) {
