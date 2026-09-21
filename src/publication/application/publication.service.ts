@@ -16,7 +16,16 @@ import {
   toPaginatedResult,
 } from '../../common/pagination/pagination.utils';
 import { StorageService } from '../../storage/storage.service';
-import { CopyCounts } from '../presentation/graphql/publication.mapper';
+
+/**
+ * Counted on the publication queries. A publication that comes nested inside
+ * another object (a copy, say) carries no counts, so both the mapper input and
+ * the GraphQL fields treat them as optional.
+ */
+export type CopyCounts = {
+  totalCopies: number;
+  availableCopies: number;
+};
 
 @Injectable()
 export class PublicationService {
@@ -98,21 +107,28 @@ export class PublicationService {
       _count: { _all: true },
     });
 
-    return publications.map((publication) => {
-      const rows = byStatus.filter(
-        (row) => row.publicationId === publication.id,
-      );
-      const countOf = (rows: typeof byStatus) =>
-        rows.reduce((sum, row) => sum + row._count._all, 0);
-
-      return {
-        ...publication,
-        totalCopies: countOf(rows),
-        availableCopies: countOf(
-          rows.filter((row) => row.status === CopyStatus.AVAILABLE),
-        ),
+    // One pass over the grouped rows instead of scanning them again for every
+    // publication on the page.
+    const counts = new Map<number, CopyCounts>();
+    for (const row of byStatus) {
+      const current = counts.get(row.publicationId) ?? {
+        totalCopies: 0,
+        availableCopies: 0,
       };
-    });
+      current.totalCopies += row._count._all;
+      if (row.status === CopyStatus.AVAILABLE) {
+        current.availableCopies += row._count._all;
+      }
+      counts.set(row.publicationId, current);
+    }
+
+    return publications.map((publication) => ({
+      ...publication,
+      ...(counts.get(publication.id) ?? {
+        totalCopies: 0,
+        availableCopies: 0,
+      }),
+    }));
   }
 
   private async withCopyCount<T extends { id: number }>(
