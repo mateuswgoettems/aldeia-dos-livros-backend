@@ -51,8 +51,11 @@ export class LoanResolver {
 
   @Mutation(() => LoanObject)
   @Roles('OPERATOR')
-  async createLoan(@Args('input') input: CreateLoanInput): Promise<LoanObject> {
-    return toLoanObject(await this.service.create(input));
+  async createLoan(
+    @CurrentUser() currentUser: JwtPayload,
+    @Args('input') input: CreateLoanInput,
+  ): Promise<LoanObject> {
+    return toLoanObject(await this.service.create(input, currentUser.sub));
   }
 
   @Mutation(() => Boolean)

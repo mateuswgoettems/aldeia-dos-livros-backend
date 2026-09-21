@@ -140,6 +140,60 @@ describe('Loan & Return (e2e)', () => {
     expect(updatedCopy?.status).toBe(CopyStatus.BORROWED);
   });
 
+  it('records the signed-in operator and ignores the one sent by the client', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+    const otherOperator = await seedOperator({
+      email: 'other@loan-e2e.com',
+      username: 'otheroperator',
+    });
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation CreateLoan($input: CreateLoanInput!) {
+        createLoan(input: $input) { id operatorId }
+      }`,
+      {
+        input: {
+          operatorId: otherOperator.id,
+          copyId: copy.id,
+          userId: user.id,
+          expectedReturnDate: '2026-01-31',
+        },
+      },
+      operatorToken,
+    );
+
+    expect(res.body.errors).toBeUndefined();
+    expect(res.body.data.createLoan.operatorId).toBe(operator.id);
+  });
+
+  it('lends a copy only once when two requests race for it', async () => {
+    const { user, copy } = await setupLoanFixture();
+    const lend = () =>
+      gqlRequest(
+        app.getHttpServer(),
+        `mutation CreateLoan($input: CreateLoanInput!) {
+          createLoan(input: $input) { id }
+        }`,
+        {
+          input: {
+            copyId: copy.id,
+            userId: user.id,
+            expectedReturnDate: '2026-01-31',
+          },
+        },
+        operatorToken,
+      );
+
+    const [first, second] = await Promise.all([lend(), lend()]);
+
+    const created = [first, second].filter((res) => !res.body.errors);
+    const rejected = [first, second].filter((res) => res.body.errors);
+    expect(created).toHaveLength(1);
+    expect(rejected[0].body.errors[0].message).toMatch(/not available/i);
+    expect(await prismaTest.loan.count({ where: { copyId: copy.id } })).toBe(1);
+  });
+
   it('should reject loan when copy is not AVAILABLE', async () => {
     const { user, operator, copy } = await setupLoanFixture();
     await prismaTest.copy.update({
