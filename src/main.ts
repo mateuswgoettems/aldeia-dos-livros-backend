@@ -4,6 +4,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { resolveCorsOrigin } from './common/config/cors-origin';
 import { shutdownAll } from './observability';
 
 async function bootstrap() {
@@ -12,7 +13,14 @@ async function bootstrap() {
   const pino = app.get(Logger);
   app.useLogger(pino);
 
-  app.enableCors();
+  const config = app.get(ConfigService);
+
+  app.enableCors({
+    origin: resolveCorsOrigin(
+      config.get<string>('CORS_ORIGINS'),
+      config.get<string>('NODE_ENV'),
+    ),
+  });
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -42,8 +50,7 @@ async function bootstrap() {
     void app.close().finally(() => process.exit(1));
   });
 
-  const configService = app.get(ConfigService);
-  const port = configService.get<number>('PORT', 3000);
+  const port = config.get<number>('PORT', 3000);
 
   await app.listen(port, '0.0.0.0');
   pino.log(`Aldeia dos Livros API listening on port ${port}`);
