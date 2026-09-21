@@ -11,7 +11,7 @@ import { redisInsStore } from 'cache-manager-ioredis-yet';
 import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
 import { trace, context } from '@opentelemetry/api';
 
-import { depthLimit } from './common/graphql/depth-limit.rule';
+import { depthLimit, resolveMaxDepth } from './common/graphql/depth-limit.rule';
 import { PrismaModule } from './infrastructure/database/prisma.module';
 import { RedisModule } from './infrastructure/cache/redis.module';
 import { RedisService } from './infrastructure/cache/redis.service';
@@ -80,7 +80,7 @@ import { StatsModule } from './stats/stats.module';
       // makes arbitrarily deep queries possible. The app's own deepest query
       // is 5 levels.
       validationRules: [
-        depthLimit(parseInt(process.env.GRAPHQL_MAX_DEPTH ?? '10', 10)),
+        depthLimit(resolveMaxDepth(process.env.GRAPHQL_MAX_DEPTH)),
       ],
       context: ({ req }: { req: Request }) => ({ req }),
       // Nest only maps 400/401/403/422 to GraphQL codes and reports any other
