@@ -12,8 +12,22 @@ const mockPrisma = {
     update: jest.fn(),
     count: jest.fn(),
   },
+  copy: { groupBy: jest.fn() },
   $transaction: jest.fn(),
 };
+
+/** One row per (publication, status), the shape prisma groupBy returns. */
+function givenCopies(
+  rows: { publicationId: number; status: string; count: number }[],
+) {
+  mockPrisma.copy.groupBy.mockResolvedValue(
+    rows.map(({ publicationId, status, count }) => ({
+      publicationId,
+      status,
+      _count: { _all: count },
+    })),
+  );
+}
 
 const mockPublication = {
   id: 1,
@@ -38,6 +52,7 @@ describe('PublicationService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    givenCopies([]);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         PublicationService,
@@ -91,6 +106,78 @@ describe('PublicationService', () => {
         where: expect.objectContaining({
           copies: { some: { status: 'AVAILABLE', deletedAt: null } },
         }),
+      }),
+    );
+  });
+
+  it('findAll counts the copies of the whole page in one query', async () => {
+    mockPrisma.publication.findMany.mockResolvedValue([
+      { ...mockPublication, id: 1 },
+      { ...mockPublication, id: 2 },
+    ]);
+    mockPrisma.publication.count.mockResolvedValue(2);
+    mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+      Promise.all(ops),
+    );
+    givenCopies([
+      { publicationId: 1, status: 'AVAILABLE', count: 2 },
+      { publicationId: 1, status: 'BORROWED', count: 1 },
+      { publicationId: 2, status: 'DAMAGED', count: 1 },
+    ]);
+
+    const result = await service.findAll();
+
+    // One grouped query for the page, not one per publication.
+    expect(mockPrisma.copy.groupBy).toHaveBeenCalledTimes(1);
+    expect(result.items[0]).toMatchObject({
+      id: 1,
+      totalCopies: 3,
+      availableCopies: 2,
+    });
+    expect(result.items[1]).toMatchObject({
+      id: 2,
+      totalCopies: 1,
+      availableCopies: 0,
+    });
+  });
+
+  it('findAll reports zero for a publication with no copies', async () => {
+    mockPrisma.publication.findMany.mockResolvedValue([mockPublication]);
+    mockPrisma.publication.count.mockResolvedValue(1);
+    mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+      Promise.all(ops),
+    );
+
+    const result = await service.findAll();
+
+    expect(result.items[0]).toMatchObject({
+      totalCopies: 0,
+      availableCopies: 0,
+    });
+  });
+
+  it('findAll skips the count query when the page is empty', async () => {
+    mockPrisma.publication.findMany.mockResolvedValue([]);
+    mockPrisma.publication.count.mockResolvedValue(0);
+    mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+      Promise.all(ops),
+    );
+
+    await service.findAll();
+
+    expect(mockPrisma.copy.groupBy).not.toHaveBeenCalled();
+  });
+
+  it('findOne counts copies too, ignoring soft-deleted ones', async () => {
+    mockPrisma.publication.findFirst.mockResolvedValue(mockPublication);
+    givenCopies([{ publicationId: 1, status: 'AVAILABLE', count: 4 }]);
+
+    const result = await service.findOne(1);
+
+    expect(result).toMatchObject({ totalCopies: 4, availableCopies: 4 });
+    expect(mockPrisma.copy.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ deletedAt: null }),
       }),
     );
   });
