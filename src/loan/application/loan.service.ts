@@ -70,17 +70,7 @@ export class LoanService {
     return loan;
   }
 
-  async create(input: CreateLoanInput) {
-    const copy = await this.prisma.copy.findFirst({
-      where: { id: input.copyId, deletedAt: null },
-    });
-    if (!copy) throw new NotFoundException(`Copy #${input.copyId} not found`);
-    if (copy.status !== CopyStatus.AVAILABLE) {
-      throw new BadRequestException(
-        `Copy #${input.copyId} is not available (current status: ${copy.status})`,
-      );
-    }
-
+  async create(input: CreateLoanInput, operatorId: number) {
     const user = await this.prisma.user.findFirst({
       where: { id: input.userId, deletedAt: null },
     });
@@ -91,12 +81,38 @@ export class LoanService {
       );
     }
 
-    const [loan] = await this.prisma.$transaction([
-      this.prisma.loan.create({
+    return this.prisma.$transaction(async (tx) => {
+      // Claiming the copy with a conditional update is what makes this safe:
+      // reading the status first and updating after let two operators lending
+      // the same copy at once both pass the check and both get a loan.
+      const claimed = await tx.copy.updateMany({
+        where: {
+          id: input.copyId,
+          deletedAt: null,
+          status: CopyStatus.AVAILABLE,
+        },
+        data: { status: CopyStatus.BORROWED },
+      });
+
+      if (claimed.count === 0) {
+        const copy = await tx.copy.findFirst({
+          where: { id: input.copyId, deletedAt: null },
+        });
+        if (!copy) {
+          throw new NotFoundException(`Copy #${input.copyId} not found`);
+        }
+        throw new BadRequestException(
+          `Copy #${input.copyId} is not available (current status: ${copy.status})`,
+        );
+      }
+
+      return tx.loan.create({
         data: {
           loanDateTime: new Date(),
           expectedReturnDate: new Date(input.expectedReturnDate),
-          operatorId: input.operatorId,
+          // From the session, never from the input: the record of who lent a
+          // book is only worth keeping if the client cannot write it.
+          operatorId,
           copyId: input.copyId,
           userId: input.userId,
         },
@@ -105,14 +121,8 @@ export class LoanService {
           copy: { include: { publication: true } },
           user: true,
         },
-      }),
-      this.prisma.copy.update({
-        where: { id: input.copyId },
-        data: { status: CopyStatus.BORROWED },
-      }),
-    ]);
-
-    return loan;
+      });
+    });
   }
 
   findOverdue() {
