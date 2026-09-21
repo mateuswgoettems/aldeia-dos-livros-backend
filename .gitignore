@@ -1,5 +1,8 @@
 # compiled output
 /dist
+# TypeScript incremental cache: committing it makes `nest build` skip
+# emitting and report success on an empty dist.
+tsconfig.build.tsbuildinfo
 /node_modules
 /database
 
