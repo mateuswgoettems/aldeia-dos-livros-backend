@@ -6,6 +6,7 @@ import {
   PublicationType,
 } from '@prisma/client';
 import { PublicationObject } from './publication.type';
+import type { CopyCounts } from '../../application/publication.service';
 import { toPublicationTypeObject } from '../../../publication-type/presentation/graphql/publication-type.mapper';
 import { toAuthorObject } from '../../../author/presentation/graphql/author.mapper';
 
@@ -18,16 +19,6 @@ export type PublicationWithRelations = Publication & {
   publicationType?: PublicationType | null;
   authors?: (AuthorPublication & { author: Author })[];
   copies?: Copy[];
-};
-
-/**
- * Counted by the service on the publication queries. A publication that comes
- * nested inside another object (a copy, say) carries no counts, so both the
- * mapper input and the GraphQL fields treat them as optional.
- */
-export type CopyCounts = {
-  totalCopies: number;
-  availableCopies: number;
 };
 
 export function toPublicationObject(
