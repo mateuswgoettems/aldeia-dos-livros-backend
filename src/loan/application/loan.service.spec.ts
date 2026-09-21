@@ -22,18 +22,29 @@ const mockPrisma = {
   $transaction: jest.fn(),
 };
 
+const mockTx = {
+  copy: { updateMany: jest.fn(), findFirst: jest.fn() },
+  loan: { create: jest.fn() },
+};
+
 const createInput = {
-  operatorId: 1,
   copyId: 1,
   userId: 1,
   expectedReturnDate: '2025-12-31',
 };
+
+const SESSION_OPERATOR_ID = 7;
 
 describe('LoanService', () => {
   let service: LoanService;
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPrisma.$transaction.mockImplementation(
+      (run: (tx: typeof mockTx) => unknown) => run(mockTx),
+    );
+    mockTx.copy.updateMany.mockResolvedValue({ count: 1 });
+    mockTx.loan.create.mockResolvedValue({ id: 1, copyId: 1, userId: 1 });
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         LoanService,
@@ -44,62 +55,80 @@ describe('LoanService', () => {
   });
 
   describe('create', () => {
-    it('should create a loan and update copy status to BORROWED', async () => {
-      mockPrisma.copy.findFirst.mockResolvedValue({
-        id: 1,
-        status: CopyStatus.AVAILABLE,
-      });
+    it('claims the copy and creates the loan in one transaction', async () => {
       mockPrisma.user.findFirst.mockResolvedValue({ id: 1, active: true });
-      const mockLoan = { id: 1, copyId: 1, userId: 1 };
-      mockPrisma.$transaction.mockResolvedValue([mockLoan, { id: 1 }]);
 
-      const result = await service.create(createInput);
+      const result = await service.create(createInput, SESSION_OPERATOR_ID);
 
-      expect(result).toEqual(mockLoan);
-      expect(mockPrisma.$transaction).toHaveBeenCalled();
+      expect(result).toEqual({ id: 1, copyId: 1, userId: 1 });
+      // The claim only matches a copy that is still AVAILABLE, so two
+      // operators lending the same copy at once cannot both win.
+      expect(mockTx.copy.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            id: 1,
+            status: CopyStatus.AVAILABLE,
+          }),
+          data: { status: CopyStatus.BORROWED },
+        }),
+      );
+    });
+
+    it('records the operator from the session, not one sent by the client', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1, active: true });
+
+      await service.create(
+        { ...createInput, operatorId: 999 },
+        SESSION_OPERATOR_ID,
+      );
+
+      const createCall = mockTx.loan.create.mock.calls[0][0] as {
+        data: { operatorId: number };
+      };
+      expect(createCall.data.operatorId).toBe(SESSION_OPERATOR_ID);
     });
 
     it('rejects a loan for a revoked (inactive) user', async () => {
-      mockPrisma.copy.findFirst.mockResolvedValue({
-        id: 1,
-        status: CopyStatus.AVAILABLE,
-      });
       mockPrisma.user.findFirst.mockResolvedValue({ id: 1, active: false });
 
-      await expect(service.create(createInput)).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow(BadRequestException);
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('rejects a loan for a nonexistent user', async () => {
-      mockPrisma.copy.findFirst.mockResolvedValue({
-        id: 1,
-        status: CopyStatus.AVAILABLE,
-      });
       mockPrisma.user.findFirst.mockResolvedValue(null);
 
-      await expect(service.create(createInput)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow(NotFoundException);
       expect(mockPrisma.$transaction).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundException when copy does not exist', async () => {
-      mockPrisma.copy.findFirst.mockResolvedValue(null);
-      await expect(service.create(createInput)).rejects.toThrow(
-        NotFoundException,
-      );
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1, active: true });
+      mockTx.copy.updateMany.mockResolvedValue({ count: 0 });
+      mockTx.copy.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockTx.loan.create).not.toHaveBeenCalled();
     });
 
     it('should throw BadRequestException when copy is not AVAILABLE', async () => {
-      mockPrisma.copy.findFirst.mockResolvedValue({
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1, active: true });
+      mockTx.copy.updateMany.mockResolvedValue({ count: 0 });
+      mockTx.copy.findFirst.mockResolvedValue({
         id: 1,
         status: CopyStatus.BORROWED,
       });
-      await expect(service.create(createInput)).rejects.toThrow(
-        BadRequestException,
-      );
+
+      await expect(
+        service.create(createInput, SESSION_OPERATOR_ID),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTx.loan.create).not.toHaveBeenCalled();
     });
   });
 
