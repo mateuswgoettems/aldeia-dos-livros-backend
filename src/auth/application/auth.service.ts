@@ -12,7 +12,11 @@ import { randomUUID } from 'crypto';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { RedisService } from '../../infrastructure/cache/redis.service';
 import { UserService } from '../../user/application/user.service';
-import { EntityType, JwtPayload } from '../domain/auth-payload.interface';
+import {
+  AccountClaims,
+  EntityType,
+  JwtPayload,
+} from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
 import { ChangePasswordInput } from '../presentation/graphql/change-password.input';
 import { SignUpInput } from '../presentation/graphql/sign-up.input';
@@ -36,8 +40,30 @@ const LOGIN_ATTEMPT_WINDOW_SECONDS = 15 * 60;
  */
 const UNKNOWN_ACCOUNT_HASH = hashSync(randomUUID(), 10);
 
+const DEFAULT_REFRESH_EXPIRATION = '7d';
+const EXPIRATION_UNIT_SECONDS: Record<string, number> = {
+  s: 1,
+  m: 60,
+  h: 3600,
+  d: 86400,
+};
+
+/**
+ * Reads the same `<number><unit>` strings jsonwebtoken takes (and bare
+ * seconds), so a revoked session can be held exactly as long as the refresh
+ * token that could otherwise revive it.
+ */
+function toSeconds(expiration: string): number {
+  const match = /^(\d+)([smhd])?$/.exec(expiration.trim());
+  if (!match) return toSeconds(DEFAULT_REFRESH_EXPIRATION);
+  const [, amount, unit] = match;
+  return Number(amount) * (unit ? EXPIRATION_UNIT_SECONDS[unit] : 1);
+}
+
+const revokedSessionKey = (sid: string) => `auth:revoked-session:${sid}`;
+
 /** The token claims always mirror the account row, never the previous token. */
-function toUserPayload(user: User): JwtPayload {
+function toUserClaims(user: User): AccountClaims {
   return {
     sub: user.id,
     email: user.email,
@@ -48,7 +74,7 @@ function toUserPayload(user: User): JwtPayload {
   };
 }
 
-function toOperatorPayload(operator: Operator): JwtPayload {
+function toOperatorClaims(operator: Operator): AccountClaims {
   return {
     sub: operator.id,
     email: operator.email,
@@ -84,7 +110,7 @@ export class AuthService {
       user = await attempt();
     }
 
-    return this.generateTokens(toUserPayload(user));
+    return this.generateTokens(toUserClaims(user));
   }
 
   async login(email: string, password: string): Promise<AuthToken> {
@@ -113,7 +139,26 @@ export class AuthService {
     }
 
     await this.redis.del(attemptsKey);
-    return this.generateTokens(credentials.payload);
+    return this.generateTokens(credentials.claims);
+  }
+
+  /**
+   * Revokes this session alone — the account's other devices carry their own
+   * session id and stay signed in. The entry only has to outlive the refresh
+   * token that could otherwise revive the session.
+   */
+  async logout(session: JwtPayload): Promise<boolean> {
+    const refreshExpiration = this.config.get<string>(
+      'JWT_REFRESH_EXPIRATION',
+      DEFAULT_REFRESH_EXPIRATION,
+    );
+    await this.redis.set(
+      revokedSessionKey(session.sid),
+      '1',
+      'EX',
+      toSeconds(refreshExpiration),
+    );
+    return true;
   }
 
   async refreshToken(token: string): Promise<AuthToken> {
@@ -134,7 +179,8 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
-    return this.generateTokens(payload);
+    // Same session id: refreshing must not shake off a logout.
+    return this.generateTokens(payload, payload.sid);
   }
 
   async changePassword(
@@ -169,14 +215,14 @@ export class AuthService {
           ...revokeOlderTokens,
         },
       });
-      return this.generateTokens(toUserPayload(user));
+      return this.generateTokens(toUserClaims(user));
     }
 
     const operator = await this.prisma.operator.update({
       where: { id: accountId },
       data: { passwordHash, salt, ...revokeOlderTokens },
     });
-    return this.generateTokens(toOperatorPayload(operator));
+    return this.generateTokens(toOperatorClaims(operator));
   }
 
   /**
@@ -184,23 +230,28 @@ export class AuthService {
    * says who the account was, the row says who it is now.
    */
   async validatePayload(claims: JwtPayload): Promise<JwtPayload | null> {
+    // A token with no session id predates sessions and could never be logged
+    // out, so it is not accepted.
+    if (!claims.sid) return null;
+    if (await this.redis.exists(revokedSessionKey(claims.sid))) return null;
+
     const account = await this.findAccount(claims.sub, claims.entityType);
-    if (!account || account.payload.tokenVersion !== claims.tokenVersion) {
+    if (!account || account.claims.tokenVersion !== claims.tokenVersion) {
       return null;
     }
-    return account.payload;
+    return { ...account.claims, sid: claims.sid };
   }
 
   private async findAccount(
     id: number,
     entityType: EntityType,
-  ): Promise<{ payload: JwtPayload; passwordHash: string } | null> {
+  ): Promise<{ claims: AccountClaims; passwordHash: string } | null> {
     if (entityType === 'user') {
       const user = await this.prisma.user.findUnique({
         where: { id, deletedAt: null },
       });
       return user
-        ? { payload: toUserPayload(user), passwordHash: user.passwordHash }
+        ? { claims: toUserClaims(user), passwordHash: user.passwordHash }
         : null;
     }
 
@@ -209,7 +260,7 @@ export class AuthService {
     });
     return operator
       ? {
-          payload: toOperatorPayload(operator),
+          claims: toOperatorClaims(operator),
           passwordHash: operator.passwordHash,
         }
       : null;
@@ -237,13 +288,13 @@ export class AuthService {
 
   private async resolveCredentials(
     email: string,
-  ): Promise<{ payload: JwtPayload; passwordHash: string } | null> {
+  ): Promise<{ claims: AccountClaims; passwordHash: string } | null> {
     const user = await this.prisma.user.findUnique({
       where: { email, deletedAt: null },
     });
 
     if (user) {
-      return { payload: toUserPayload(user), passwordHash: user.passwordHash };
+      return { claims: toUserClaims(user), passwordHash: user.passwordHash };
     }
 
     const operator = await this.prisma.operator.findUnique({
@@ -252,7 +303,7 @@ export class AuthService {
 
     if (operator) {
       return {
-        payload: toOperatorPayload(operator),
+        claims: toOperatorClaims(operator),
         passwordHash: operator.passwordHash,
       };
     }
@@ -260,7 +311,16 @@ export class AuthService {
     return null;
   }
 
-  private generateTokens(payload: JwtPayload): AuthToken {
+  /**
+   * Signs an access/refresh pair that share a session id: a new one by
+   * default, or the caller's when it is continuing an existing session.
+   */
+  private generateTokens(
+    claims: AccountClaims,
+    sid: string = randomUUID(),
+  ): AuthToken {
+    const payload: JwtPayload = { ...claims, sid };
+
     const accessToken = this.jwtService.sign(payload, {
       secret: this.config.getOrThrow<string>('JWT_SECRET'),
       expiresIn: this.config.get<string>('JWT_EXPIRATION', '15m'),

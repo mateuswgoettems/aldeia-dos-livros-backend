@@ -1,6 +1,7 @@
 export type EntityType = 'user' | 'operator';
 
-export interface JwtPayload {
+/** What the account row says about its holder, independent of any session. */
+export interface AccountClaims {
   sub: number;
   email: string;
   role: string;
@@ -12,4 +13,13 @@ export interface JwtPayload {
    * tokens issued before the bump — including refresh tokens.
    */
   tokenVersion: number;
+}
+
+export interface JwtPayload extends AccountClaims {
+  /**
+   * Session id, shared by an access/refresh pair and kept across refreshes.
+   * Logging out revokes this id alone, so the account's other devices stay
+   * signed in.
+   */
+  sid: string;
 }
