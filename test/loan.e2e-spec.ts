@@ -347,6 +347,58 @@ describe('Loan & Return (e2e)', () => {
     expect(returnedRes.body.data.loans.total).toBe(1);
   });
 
+  it('returns a loan once when two requests race, and credits the signed-in operator', async () => {
+    const { user, operator, copy } = await setupLoanFixture();
+    await seedOperator({
+      email: 'other@return-e2e.com',
+      username: 'otherreturner',
+    });
+    const otherOperator = await prismaTest.operator.findFirst({
+      where: { email: 'other@return-e2e.com' },
+    });
+
+    const loanRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          copyId: ${copy.id}
+          userId: ${user.id}
+          expectedReturnDate: "2026-01-31"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+    const loanId = loanRes.body.data.createLoan.id;
+
+    const registerReturn = () =>
+      gqlRequest(
+        app.getHttpServer(),
+        `mutation {
+          createReturn(input: {
+            loanId: ${loanId}
+            operatorId: ${otherOperator!.id}
+          }) { id operatorId }
+        }`,
+        undefined,
+        operatorToken,
+      );
+
+    const [first, second] = await Promise.all([
+      registerReturn(),
+      registerReturn(),
+    ]);
+
+    const accepted = [first, second].filter((res) => !res.body.errors);
+    const rejected = [first, second].filter((res) => res.body.errors);
+    expect(accepted).toHaveLength(1);
+    expect(rejected[0].body.errors[0].message).toMatch(
+      /already been returned/i,
+    );
+    expect(rejected[0].body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    expect(accepted[0].body.data.createReturn.operatorId).toBe(operator.id);
+  });
+
   it('should reject duplicate return for the same loan', async () => {
     const { user, operator, copy } = await setupLoanFixture();
 
