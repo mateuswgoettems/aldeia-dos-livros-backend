@@ -7,6 +7,8 @@ import { toReturnObject } from './graphql/return.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { JwtPayload } from '../../auth/domain/auth-payload.interface';
 
 @Resolver(() => ReturnObject)
 @UseGuards(GqlAuthGuard, RolesGuard)
@@ -31,9 +33,10 @@ export class ReturnResolver {
   @Mutation(() => ReturnObject)
   @Roles('OPERATOR')
   async createReturn(
+    @CurrentUser() currentUser: JwtPayload,
     @Args('input') input: CreateReturnInput,
   ): Promise<ReturnObject> {
-    return toReturnObject(await this.service.create(input));
+    return toReturnObject(await this.service.create(input, currentUser.sub));
   }
 
   @Mutation(() => Boolean)
