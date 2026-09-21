@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -191,11 +192,15 @@ export class AuthService {
     const { currentPassword, newPassword } = input;
 
     const account = await this.findAccount(accountId, entityType);
-    if (!account) throw new UnauthorizedException('Invalid current password');
+    if (!account) {
+      throw new UnauthorizedException('Invalid or expired session');
+    }
 
+    // Forbidden, not unauthenticated: the session is valid, the typed password
+    // is not. Clients need the two apart to say which one to fix.
     const isValid = await verify(currentPassword, account.passwordHash);
     if (!isValid) {
-      throw new UnauthorizedException('Invalid current password');
+      throw new ForbiddenException('Invalid current password');
     }
 
     const passwordHash = await hash(newPassword, 10);
