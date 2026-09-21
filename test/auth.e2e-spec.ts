@@ -366,6 +366,9 @@ describe('Auth (e2e)', () => {
 
     expect(res.body.errors).toBeDefined();
     expect(res.body.errors[0].message).toMatch(/Invalid current password/i);
+    // Not UNAUTHENTICATED: the session is valid, only the typed password is
+    // wrong, and the UI shows a different message for each.
+    expect(res.body.errors[0].extensions.code).toBe('FORBIDDEN');
   });
 
   it('should reject changePassword without a token', async () => {
