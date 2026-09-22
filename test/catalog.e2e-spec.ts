@@ -2,7 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { AppModule } from '../src/app.module';
 import { gqlRequest } from './helpers/graphql.helper';
-import { cleanDatabase, prismaTest } from './helpers/prisma-test.helper';
+import {
+  cleanDatabase,
+  prismaTest,
+  seedOperator,
+} from './helpers/prisma-test.helper';
 
 describe('Public catalog (e2e)', () => {
   let app: INestApplication;
@@ -64,6 +68,49 @@ describe('Public catalog (e2e)', () => {
 
     expect(res.body.errors).toBeUndefined();
     expect(res.body.data.copies).toHaveLength(1);
+  });
+
+  it('searches authors by name instead of listing them all', async () => {
+    await prismaTest.author.createMany({
+      data: [
+        { name: 'Machado de Assis' },
+        { name: 'Clarice Lispector' },
+        { name: 'Lima Barreto' },
+      ],
+    });
+    await seedOperator({
+      email: 'op@catalog-e2e.com',
+      password: 'SecurePass1!',
+    });
+    const token = (
+      await gqlRequest(
+        app.getHttpServer(),
+        `mutation {
+          login(input: { email: "op@catalog-e2e.com", password: "SecurePass1!" }) {
+            accessToken
+          }
+        }`,
+      )
+    ).body.data.login.accessToken;
+
+    const search = await gqlRequest(
+      app.getHttpServer(),
+      `query { authors(filter: { name: "lima" }) { name } }`,
+      undefined,
+      token,
+    );
+
+    expect(search.body.errors).toBeUndefined();
+    expect(search.body.data.authors).toEqual([{ name: 'Lima Barreto' }]);
+
+    const firstPage = await gqlRequest(
+      app.getHttpServer(),
+      `query { authors(pagination: { page: 1, limit: 2 }) { name } }`,
+      undefined,
+      token,
+    );
+
+    expect(firstPage.body.data.authors).toHaveLength(2);
   });
 
   it('refuses to list every copy in the library', async () => {

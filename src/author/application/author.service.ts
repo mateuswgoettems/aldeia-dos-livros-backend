@@ -1,18 +1,35 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { Prisma } from '@prisma/client';
 import {
+  AuthorFilterInput,
   CreateAuthorInput,
   UpdateAuthorInput,
 } from '../presentation/graphql/author.input';
+import { PaginationInput } from '../../common/pagination/pagination.input';
+import { toPrismaSkipTake } from '../../common/pagination/pagination.utils';
 
 @Injectable()
 export class AuthorService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
+  /**
+   * One page at a time: the author list grows with the collection, and
+   * callers that need a particular author search for them by name.
+   */
+  findAll(pagination?: PaginationInput, filter?: AuthorFilterInput) {
+    const { skip, take } = toPrismaSkipTake(pagination);
+    const where: Prisma.AuthorWhereInput = { deletedAt: null };
+
+    if (filter?.name) {
+      where.name = { contains: filter.name, mode: 'insensitive' };
+    }
+
     return this.prisma.author.findMany({
-      where: { deletedAt: null },
+      where,
       orderBy: { name: 'asc' },
+      skip,
+      take,
     });
   }
 
