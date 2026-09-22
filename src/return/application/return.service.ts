@@ -6,17 +6,34 @@ import {
 import { CopyStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import { CreateReturnInput } from '../presentation/graphql/return.input';
+import { PaginationInput } from '../../common/pagination/pagination.input';
+import {
+  toPrismaSkipTake,
+  toPaginatedResult,
+} from '../../common/pagination/pagination.utils';
 
 @Injectable()
 export class ReturnService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
-    return this.prisma.return.findMany({
-      where: { deletedAt: null },
-      include: { operator: true, loan: true },
-      orderBy: { returnDate: 'desc' },
-    });
+  /**
+   * Paginated: returns are history, so this list only ever grows.
+   */
+  async findAll(pagination?: PaginationInput) {
+    const { skip, take } = toPrismaSkipTake(pagination);
+    const where = { deletedAt: null };
+
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.return.findMany({
+        where,
+        include: { operator: true, loan: true },
+        orderBy: { returnDate: 'desc' },
+        skip,
+        take,
+      }),
+      this.prisma.return.count({ where }),
+    ]);
+    return toPaginatedResult(items, total, pagination);
   }
 
   async findOne(id: number) {

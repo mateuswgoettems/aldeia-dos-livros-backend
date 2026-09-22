@@ -7,6 +7,7 @@ import { PrismaService } from '../../infrastructure/database/prisma.service';
 const mockPrisma = {
   return: {
     findMany: jest.fn(),
+    count: jest.fn(),
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
@@ -32,6 +33,39 @@ describe('ReturnService', () => {
       ],
     }).compile();
     service = module.get<ReturnService>(ReturnService);
+  });
+
+  describe('findAll', () => {
+    it('returns one page at a time, newest first', async () => {
+      const rows = [{ id: 2 }, { id: 1 }];
+      mockPrisma.return.findMany.mockResolvedValue(rows);
+      mockPrisma.return.count.mockResolvedValue(45);
+      mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+        Promise.all(ops),
+      );
+
+      const result = await service.findAll({ page: 2, limit: 20 });
+
+      expect(result).toMatchObject({ items: rows, total: 45, page: 2 });
+      expect(result.totalPages).toBe(3);
+      expect(mockPrisma.return.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 20, take: 20 }),
+      );
+    });
+
+    it('defaults to the first page when none is asked for', async () => {
+      mockPrisma.return.findMany.mockResolvedValue([]);
+      mockPrisma.return.count.mockResolvedValue(0);
+      mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+        Promise.all(ops),
+      );
+
+      await service.findAll();
+
+      expect(mockPrisma.return.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 0, take: 20 }),
+      );
+    });
   });
 
   describe('create', () => {
