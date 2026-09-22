@@ -6,6 +6,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { resolveCorsOrigin } from './common/config/cors-origin';
 import { resolveTrustProxyHops } from './common/security/client-ip';
+import { assertAddressLimitingConfigured } from './common/security/address-limiting';
 import { shutdownAll } from './observability';
 
 async function bootstrap() {
@@ -24,6 +25,13 @@ async function bootstrap() {
     config.get<string>('TRUST_PROXY_HOPS'),
   );
   app.getHttpAdapter().getInstance().set('trust proxy', trustProxyHops);
+
+  // A control that is off should say so, loudly, instead of looking on.
+  assertAddressLimitingConfigured({
+    secret: config.get<string>('INTERNAL_PROXY_SECRET'),
+    nodeEnv: config.get<string>('NODE_ENV'),
+    warn: (message) => pino.warn(message),
+  });
 
   app.enableCors({
     origin: resolveCorsOrigin(

@@ -8,6 +8,12 @@ function guardWith(secret: string | undefined = SECRET) {
   return new GqlThrottlerGuard([], {} as never, {} as never, config);
 }
 
+/** Passing `undefined` to guardWith would fall back to its default. */
+function guardWithoutSecret() {
+  const config = { get: () => undefined } as never;
+  return new GqlThrottlerGuard([], {} as never, {} as never, config);
+}
+
 /** A GraphQL execution context: the request lives in the GraphQL context. */
 function gqlContext(req: Record<string, unknown>): ExecutionContext {
   return {
@@ -72,6 +78,17 @@ describe('GqlThrottlerGuard', () => {
     expect((error as HttpException).getResponse()).toMatchObject({
       statusCode: HttpStatus.TOO_MANY_REQUESTS,
     });
+  });
+
+  it('limits nothing while no shared secret is configured', async () => {
+    // The frontend cannot forward a visitor's address without the secret, so
+    // every call it proxies would count as one caller — a whole site sharing
+    // one bucket.
+    const req = { headers: {}, ip: '198.51.100.4' };
+
+    await expect(
+      guardWithoutSecret()['shouldSkip'](gqlContext(req)),
+    ).resolves.toBe(true);
   });
 
   it('does not skip a request it can attribute', async () => {

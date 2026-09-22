@@ -58,6 +58,12 @@ export class GqlThrottlerGuard extends ThrottlerGuard {
    * would lock all of them out.
    */
   protected async shouldSkip(context: ExecutionContext): Promise<boolean> {
+    // Without the shared secret the frontend cannot prove which visitor it is
+    // calling for, so every call it proxies looks like one caller. Limiting
+    // by address is off entirely until the secret exists, rather than on and
+    // counting a whole site as one visitor.
+    if (!this.config.get<string>('INTERNAL_PROXY_SECRET')) return true;
+
     const { req } = this.getRequestResponse(context);
     return this.clientIpOf(req) === null;
   }
