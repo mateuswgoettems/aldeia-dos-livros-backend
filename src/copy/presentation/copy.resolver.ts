@@ -1,5 +1,5 @@
 import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { UseGuards } from '@nestjs/common';
+import { BadRequestException, UseGuards } from '@nestjs/common';
 import { CopyService } from '../application/copy.service';
 import { CopyObject } from './graphql/copy.type';
 import {
@@ -16,14 +16,27 @@ import { Roles } from '../../common/decorators/roles.decorator';
 export class CopyResolver {
   constructor(private readonly service: CopyService) {}
 
-  @Query(() => [CopyObject])
+  @Query(() => [CopyObject], {
+    description:
+      'Copies of one publication. filter.publicationId is required — it is optional in the schema only until the deprecated shapes are dropped.',
+  })
   async copies(
     @Args('filter', { type: () => CopyFilterInput, nullable: true })
     filter?: CopyFilterInput,
   ): Promise<CopyObject[]> {
+    // Enforced here rather than in the schema: making the field non-null is a
+    // breaking change, and GraphOS still sees calls without it from clients
+    // deployed before this. It becomes Int! in the same pass that drops the
+    // deprecated operatorId fields.
+    if (filter?.publicationId === undefined) {
+      throw new BadRequestException(
+        'copies requires filter.publicationId; browse the catalog through publications instead',
+      );
+    }
+
     const copies = await this.service.findAll(
-      filter?.status,
-      filter?.publicationId,
+      filter.publicationId,
+      filter.status,
     );
     return copies.map(toCopyObject);
   }

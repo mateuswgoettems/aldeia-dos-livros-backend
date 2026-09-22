@@ -10,12 +10,17 @@ import {
 export class CopyService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll(status?: CopyStatus, publicationId?: number) {
+  /**
+   * Always scoped to one publication: the copies of a single title are a
+   * handful of rows, while the whole table grows with the collection and this
+   * query is public.
+   */
+  findAll(publicationId: number, status?: CopyStatus) {
     return this.prisma.copy.findMany({
       where: {
         deletedAt: null,
+        publicationId,
         ...(status ? { status } : {}),
-        ...(publicationId ? { publicationId } : {}),
       },
       include: { publication: true },
       orderBy: { id: 'asc' },
