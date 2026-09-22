@@ -28,14 +28,20 @@ export class LoanResolver {
     return { ...result, items: result.items.map(toLoanObject) };
   }
 
-  @Query(() => [LoanObject])
+  @Query(() => [LoanObject], {
+    description:
+      'Every overdue loan, unpaginated on purpose: the list is bounded by how many books are late, a number a library works to keep small, and the operator screen needs all of them to be useful. Revisit if a backlog ever makes this a page.',
+  })
   @Roles('OPERATOR')
   async overdueLoans(): Promise<LoanObject[]> {
     const loans = await this.service.findOverdue();
     return loans.map(toLoanObject);
   }
 
-  @Query(() => [LoanObject])
+  @Query(() => [LoanObject], {
+    description:
+      "The caller's own loans, unpaginated: bounded by one reader's history.",
+  })
   @UseGuards(GqlAuthGuard)
   async myLoans(@CurrentUser() currentUser: JwtPayload): Promise<LoanObject[]> {
     if (currentUser.entityType !== 'user') return [];
