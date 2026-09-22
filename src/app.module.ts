@@ -73,7 +73,9 @@ import { StatsModule } from './stats/stats.module';
       autoSchemaFile: join(process.cwd(), 'src/schema.gql'),
       sortSchema: true,
       introspection: process.env.GRAPHQL_INTROSPECTION === 'true',
-      csrfPrevention: process.env.GRAPHQL_INTROSPECTION !== 'true',
+      // Its own flag: turning introspection on used to turn CSRF prevention
+      // off with it, which is two unrelated decisions on one switch.
+      csrfPrevention: process.env.GRAPHQL_CSRF_PREVENTION !== 'false',
       // No type currently points back at an ancestor, so depth is already
       // bounded at about 6. This keeps the ceiling in place once one does —
       // Publication.copies or User.loans would be natural to add, and either
@@ -102,12 +104,21 @@ import { StatsModule } from './stats/stats.module';
       },
     }),
 
+    // Configured, but NO GUARD IS REGISTERED, so none of this throttles
+    // anything today — see issue #68. That is a decision, not an oversight:
+    // behind the ingress and the Next.js route handlers the API sees the
+    // proxy's address, not the caller's (no `trust proxy` is set either), so
+    // a per-IP bucket would be one shared bucket for every visitor. Password
+    // guessing is limited per account in AuthService instead; limiting by
+    // address belongs at the edge until the real client IP reaches the app.
     ThrottlerModule.forRootAsync({
       inject: [RedisService],
       useFactory: (redis: RedisService) => ({
         throttlers: [
           {
-            ttl: parseInt(process.env.THROTTLE_TTL ?? '60', 10),
+            // Milliseconds since @nestjs/throttler v5 — a bare 60 here meant
+            // a 60ms window, which no burst could ever exceed.
+            ttl: parseInt(process.env.THROTTLE_TTL ?? '60000', 10),
             limit: parseInt(process.env.THROTTLE_LIMIT ?? '100', 10),
           },
         ],
