@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { resolveCorsOrigin } from './common/config/cors-origin';
+import { resolveTrustProxyHops } from './common/security/client-ip';
 import { shutdownAll } from './observability';
 
 async function bootstrap() {
@@ -14,6 +15,15 @@ async function bootstrap() {
   app.useLogger(pino);
 
   const config = app.get(ConfigService);
+
+  // Behind a proxy the connection address is the proxy's. Express only walks
+  // X-Forwarded-For as far as it is told to, and the deployment is what knows
+  // how many hops there are — guessing here would attribute every request to
+  // the same place. See src/common/security/client-ip.ts.
+  const trustProxyHops = resolveTrustProxyHops(
+    config.get<string>('TRUST_PROXY_HOPS'),
+  );
+  app.getHttpAdapter().getInstance().set('trust proxy', trustProxyHops);
 
   app.enableCors({
     origin: resolveCorsOrigin(
