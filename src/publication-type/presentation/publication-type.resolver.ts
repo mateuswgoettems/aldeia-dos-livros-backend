@@ -16,7 +16,10 @@ import { RolesGuard } from '../../common/guards/roles.guard';
 export class PublicationTypeResolver {
   constructor(private readonly service: PublicationTypeService) {}
 
-  @Query(() => [PublicationTypeObject])
+  @Query(() => [PublicationTypeObject], {
+    description:
+      'Every publication type, unpaginated on purpose: this is a reference table an operator curates by hand — eight rows in the seed — and the forms need all of them to fill a select.',
+  })
   async publicationTypes(): Promise<PublicationTypeObject[]> {
     const types = await this.service.findAll();
     return types.map(toPublicationTypeObject);
