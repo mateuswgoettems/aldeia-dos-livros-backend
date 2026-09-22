@@ -399,6 +399,60 @@ describe('Loan & Return (e2e)', () => {
     expect(accepted[0].body.data.createReturn.operatorId).toBe(operator.id);
   });
 
+  it('serves returns one page at a time, capped at the usual ceiling', async () => {
+    const { user, copy } = await setupLoanFixture();
+    const loanRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createLoan(input: {
+          copyId: ${copy.id}
+          userId: ${user.id}
+          expectedReturnDate: "2026-01-31"
+        }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+    await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        createReturn(input: { loanId: ${loanRes.body.data.createLoan.id} }) { id }
+      }`,
+      undefined,
+      operatorToken,
+    );
+
+    const paged = await gqlRequest(
+      app.getHttpServer(),
+      `query { returns(pagination: { page: 1, limit: 20 }) { id loanId } }`,
+      undefined,
+      operatorToken,
+    );
+    expect(paged.body.errors).toBeUndefined();
+    expect(paged.body.data.returns).toHaveLength(1);
+
+    // Asking for nothing gets the first page rather than the whole history.
+    const defaulted = await gqlRequest(
+      app.getHttpServer(),
+      `query { returns { id } }`,
+      undefined,
+      operatorToken,
+    );
+    expect(defaulted.body.errors).toBeUndefined();
+    expect(defaulted.body.data.returns).toHaveLength(1);
+
+    const tooBig = await gqlRequest(
+      app.getHttpServer(),
+      `query { returns(pagination: { page: 1, limit: 500 }) { id } }`,
+      undefined,
+      operatorToken,
+    );
+    expect(tooBig.body.errors[0].extensions.code).toBe('BAD_REQUEST');
+    expect(tooBig.body.errors[0].extensions.originalError.message[0]).toMatch(
+      /limit must not be greater than 100/,
+    );
+  });
+
   it('should reject duplicate return for the same loan', async () => {
     const { user, operator, copy } = await setupLoanFixture();
 
