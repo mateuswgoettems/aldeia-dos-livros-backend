@@ -1,6 +1,15 @@
 import { PrismaClient } from '@prisma/client';
 import { hash } from '@node-rs/bcrypt';
 
+/**
+ * Fixtures hash at the cheapest cost bcrypt accepts. Production uses 10, and
+ * verification reads the cost from the stored hash, so login still works —
+ * but seeding a user costs about a millisecond instead of a hundred. Setup
+ * hooks seed and sign in on every test, and under load that arithmetic was
+ * enough to blow the suite's timeouts.
+ */
+const TEST_BCRYPT_COST = 4;
+
 export const prismaTest = new PrismaClient({
   datasources: { db: { url: process.env.DATABASE_URL } },
 });
@@ -28,7 +37,7 @@ export async function seedOperator(
   }>,
 ) {
   const password = override?.password ?? 'SecurePass1!';
-  const passwordHash = await hash(password, 10);
+  const passwordHash = await hash(password, TEST_BCRYPT_COST);
   const salt = passwordHash.substring(0, 29);
 
   return prismaTest.operator.create({
@@ -51,7 +60,7 @@ export async function seedUser(
   }>,
 ) {
   const password = override?.password ?? 'SecurePass1!';
-  const passwordHash = await hash(password, 10);
+  const passwordHash = await hash(password, TEST_BCRYPT_COST);
   const salt = passwordHash.substring(0, 29);
 
   return prismaTest.user.create({
