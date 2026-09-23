@@ -60,6 +60,25 @@ export class StorageService {
     }
   }
 
+  /**
+   * Uploads straight from the server, for the times there is no browser to
+   * hand a presigned URL to — seeding a demo catalog, for one.
+   */
+  async putObject(
+    key: string,
+    body: Buffer,
+    contentType: string,
+  ): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
+  }
+
   async deleteObject(key: string): Promise<void> {
     await this.client.send(
       new DeleteObjectCommand({ Bucket: this.bucket, Key: key }),
