@@ -4,6 +4,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CopyStatus, Prisma } from '@prisma/client';
+
+/** Content types a cover may be, and the extension each is stored under. */
+const COVER_EXTENSIONS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   CreatePublicationInput,
@@ -197,6 +205,78 @@ export class PublicationService {
       data: { deletedAt: new Date() },
     });
     return true;
+  }
+
+  /**
+   * Step one of replacing a cover: where to PUT the file, and the key that
+   * identifies it afterwards. The current cover is left alone — an upload
+   * that never happens should not cost the book the cover it has.
+   */
+  async prepareCoverUpload(publicationId: number, contentType: string) {
+    const ext = COVER_EXTENSIONS[contentType];
+    if (!ext) {
+      throw new BadRequestException(
+        `Unsupported content type "${contentType}". Allowed: ${Object.keys(COVER_EXTENSIONS).join(', ')}`,
+      );
+    }
+
+    await this.findOne(publicationId);
+
+    const key = `covers/${publicationId}-${Date.now()}.${ext}`;
+    return {
+      uploadUrl: await this.storage.generatePresignedPutUrl(key, contentType),
+      key,
+      publicUrl: this.storage.buildPublicUrl(key),
+    };
+  }
+
+  /**
+   * Step two: the file is up, record it. The address stored is the one the
+   * server builds from the key, never one a client supplies, and the key has
+   * to be one this publication was given — otherwise a cover could be made
+   * to point at any object in the bucket.
+   */
+  async setPublicationCover(publicationId: number, key: string) {
+    this.assertOwnCoverKey(publicationId, key);
+
+    const previous = await this.findOne(publicationId);
+
+    if (!(await this.storage.objectExists(key))) {
+      throw new BadRequestException(`Nothing was uploaded to "${key}"`);
+    }
+
+    const updated = await this.prisma.publication.update({
+      where: { id: publicationId },
+      data: { coverUrl: this.storage.buildPublicUrl(key) },
+      include: {
+        publicationType: true,
+        authors: { include: { author: true } },
+      },
+    });
+
+    if (previous.coverUrl) {
+      const oldKey = this.storage.extractKeyFromUrl(previous.coverUrl);
+      if (oldKey !== key) {
+        // Best effort: the book already has its new cover, and a leftover
+        // file is not worth failing the request over.
+        await this.storage.deleteObject(oldKey).catch(() => undefined);
+      }
+    }
+
+    return this.withCopyCount(updated);
+  }
+
+  private assertOwnCoverKey(publicationId: number, key: string): void {
+    const extensions = Object.values(COVER_EXTENSIONS).join('|');
+    const expected = new RegExp(
+      `^covers/${publicationId}-\\d+\\.(${extensions})$`,
+    );
+
+    if (!expected.test(key)) {
+      throw new BadRequestException(
+        `"${key}" is not an upload key for publication #${publicationId}`,
+      );
+    }
   }
 
   async generateCoverUploadUrl(

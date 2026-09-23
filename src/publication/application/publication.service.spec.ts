@@ -43,6 +43,7 @@ const mockStorageService = {
   deleteObject: jest.fn(),
   extractKeyFromUrl: jest.fn(),
   buildPublicUrl: jest.fn(),
+  objectExists: jest.fn(),
 };
 
 describe('PublicationService', () => {
@@ -330,6 +331,134 @@ describe('PublicationService', () => {
       await expect(service.removePublicationCover(3)).rejects.toThrow(
         'no cover',
       );
+    });
+  });
+
+  describe('prepareCoverUpload', () => {
+    beforeEach(() => {
+      mockPrisma.publication.findFirst.mockResolvedValue({
+        ...mockPublication,
+      });
+      givenCopies([]);
+      mockStorageService.generatePresignedPutUrl.mockResolvedValue(
+        'https://s3.test/covers/1-123.jpg?signature',
+      );
+      mockStorageService.buildPublicUrl.mockImplementation(
+        (key: string) => `https://cdn.test/${key}`,
+      );
+    });
+
+    it('hands back where to upload and where it will end up', async () => {
+      const result = await service.prepareCoverUpload(1, 'image/jpeg');
+
+      expect(result.uploadUrl).toBe(
+        'https://s3.test/covers/1-123.jpg?signature',
+      );
+      expect(result.key).toMatch(/^covers\/1-\d+\.jpg$/);
+      expect(result.publicUrl).toBe(`https://cdn.test/${result.key}`);
+    });
+
+    it('refuses a content type the storage should not receive', async () => {
+      await expect(
+        service.prepareCoverUpload(1, 'application/pdf'),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('leaves the current cover in place until the new one is confirmed', async () => {
+      mockPrisma.publication.findFirst.mockResolvedValue({
+        ...mockPublication,
+        coverUrl: 'https://cdn.test/covers/1-old.jpg',
+      });
+
+      await service.prepareCoverUpload(1, 'image/jpeg');
+
+      // An upload that never happens should not cost the book its cover.
+      expect(mockStorageService.deleteObject).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setPublicationCover', () => {
+    beforeEach(() => {
+      mockPrisma.publication.findFirst.mockResolvedValue({
+        ...mockPublication,
+      });
+      mockPrisma.publication.update.mockResolvedValue({
+        ...mockPublication,
+        coverUrl: 'https://cdn.test/covers/1-123.jpg',
+      });
+      givenCopies([]);
+      mockStorageService.objectExists.mockResolvedValue(true);
+      mockStorageService.buildPublicUrl.mockImplementation(
+        (key: string) => `https://cdn.test/${key}`,
+      );
+    });
+
+    it('saves the address the server built, not one it was handed', async () => {
+      await service.setPublicationCover(1, 'covers/1-123.jpg');
+
+      expect(mockPrisma.publication.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            coverUrl: 'https://cdn.test/covers/1-123.jpg',
+          }),
+        }),
+      );
+    });
+
+    it('refuses a key belonging to another publication', async () => {
+      // Otherwise an operator could point one book's cover at another's file,
+      // or at anything else in the bucket.
+      await expect(
+        service.setPublicationCover(1, 'covers/2-123.jpg'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.publication.update).not.toHaveBeenCalled();
+    });
+
+    it.each(['../../etc/passwd', 'covers/1-123.exe', 'covers/1-123.jpg/../x'])(
+      'refuses the malformed key %p',
+      async (key) => {
+        await expect(service.setPublicationCover(1, key)).rejects.toThrow(
+          BadRequestException,
+        );
+      },
+    );
+
+    it('refuses a key nothing was uploaded to', async () => {
+      mockStorageService.objectExists.mockResolvedValue(false);
+
+      await expect(
+        service.setPublicationCover(1, 'covers/1-123.jpg'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.publication.update).not.toHaveBeenCalled();
+    });
+
+    it('deletes the previous cover once the new one is in place', async () => {
+      mockPrisma.publication.findFirst.mockResolvedValue({
+        ...mockPublication,
+        coverUrl: 'https://cdn.test/covers/1-old.jpg',
+      });
+      mockStorageService.extractKeyFromUrl.mockReturnValue('covers/1-old.jpg');
+
+      await service.setPublicationCover(1, 'covers/1-123.jpg');
+
+      expect(mockStorageService.deleteObject).toHaveBeenCalledWith(
+        'covers/1-old.jpg',
+      );
+    });
+
+    it('keeps the new cover even if deleting the old file fails', async () => {
+      mockPrisma.publication.findFirst.mockResolvedValue({
+        ...mockPublication,
+        coverUrl: 'https://cdn.test/covers/1-old.jpg',
+      });
+      mockStorageService.extractKeyFromUrl.mockReturnValue('covers/1-old.jpg');
+      mockStorageService.deleteObject.mockRejectedValue(new Error('gone'));
+
+      await expect(
+        service.setPublicationCover(1, 'covers/1-123.jpg'),
+      ).resolves.toMatchObject({
+        coverUrl: 'https://cdn.test/covers/1-123.jpg',
+      });
     });
   });
 });
