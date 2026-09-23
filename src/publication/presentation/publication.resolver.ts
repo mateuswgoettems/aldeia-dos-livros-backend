@@ -2,6 +2,7 @@ import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { PublicationService } from '../application/publication.service';
 import {
+  CoverUploadObject,
   PaginatedPublicationsObject,
   PublicationObject,
 } from './graphql/publication.type';
@@ -66,7 +67,38 @@ export class PublicationResolver {
     return this.service.remove(id);
   }
 
-  @Mutation(() => String)
+  @Mutation(() => CoverUploadObject, {
+    description:
+      'Step one of setting a cover: PUT the file to uploadUrl, then call setPublicationCover with the key.',
+  })
+  @UseGuards(GqlAuthGuard, RolesGuard)
+  @Roles('OPERATOR')
+  async prepareCoverUpload(
+    @Args('publicationId', { type: () => Int }) publicationId: number,
+    @Args('contentType') contentType: string,
+  ): Promise<CoverUploadObject> {
+    return this.service.prepareCoverUpload(publicationId, contentType);
+  }
+
+  @Mutation(() => PublicationObject, {
+    description:
+      'Step two: records the uploaded file as the cover. The address stored is built by the server from the key.',
+  })
+  @UseGuards(GqlAuthGuard, RolesGuard)
+  @Roles('OPERATOR')
+  async setPublicationCover(
+    @Args('publicationId', { type: () => Int }) publicationId: number,
+    @Args('key') key: string,
+  ): Promise<PublicationObject> {
+    return toPublicationObject(
+      await this.service.setPublicationCover(publicationId, key),
+    );
+  }
+
+  @Mutation(() => String, {
+    deprecationReason:
+      'Use prepareCoverUpload: it also returns the key and public URL, and it no longer deletes the current cover before the new one exists.',
+  })
   @UseGuards(GqlAuthGuard, RolesGuard)
   @Roles('OPERATOR')
   async generateCoverUploadUrl(

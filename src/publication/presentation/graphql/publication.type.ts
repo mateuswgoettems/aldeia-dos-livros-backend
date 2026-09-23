@@ -69,3 +69,20 @@ export class PaginatedPublicationsObject {
   @Field(() => Int)
   totalPages: number;
 }
+
+@ObjectType({
+  description:
+    'Where to upload a cover, and where it will be readable once uploaded.',
+})
+export class CoverUploadObject {
+  @Field({ description: 'Presigned PUT URL, valid for a few minutes.' })
+  uploadUrl: string;
+
+  @Field({
+    description: 'Hand this back to setPublicationCover once the PUT succeeds.',
+  })
+  key: string;
+
+  @Field({ description: 'Where the file will be served from.' })
+  publicUrl: string;
+}
