@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   DeleteObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
@@ -41,6 +42,22 @@ export class StorageService {
       ContentType: contentType,
     });
     return getSignedUrl(this.client, command, { expiresIn });
+  }
+
+  /**
+   * Whether something was actually uploaded to that key. The presigned URL
+   * is handed out before the file exists, so this is what tells a confirmed
+   * upload from an abandoned one.
+   */
+  async objectExists(key: string): Promise<boolean> {
+    try {
+      await this.client.send(
+        new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
+      );
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async deleteObject(key: string): Promise<void> {
