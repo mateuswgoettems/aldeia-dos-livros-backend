@@ -86,6 +86,18 @@ describe('AuthService', () => {
   describe('login', () => {
     const passwordHash = hashSync('password123', 10);
 
+    it('only looks up active users and rejects inactive ones generically', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+      mockPrisma.operator.findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.login('user@test.com', 'password123', IP),
+      ).rejects.toThrow('Invalid credentials');
+      expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+        where: { email: 'user@test.com', deletedAt: null, active: true },
+      });
+    });
+
     it('should return tokens when user credentials are valid', async () => {
       mockPrisma.user.findUnique.mockResolvedValue({
         id: 1,
@@ -465,6 +477,18 @@ describe('AuthService', () => {
       );
     });
 
+    it('looks up only active users when refreshing', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+
+      await expect(service.refreshToken('t')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+        where: { id: claims.sub, deletedAt: null, active: true },
+      });
+    });
+
     it('rejects a refresh token for an account that no longer exists', async () => {
       mockJwtService.verify.mockReturnValue(claims);
       mockPrisma.user.findUnique.mockResolvedValue(null);
@@ -770,6 +794,15 @@ describe('AuthService', () => {
       expect(result).toMatchObject({
         role: UserRole.STAFF,
         mustChangePassword: true,
+      });
+    });
+
+    it('returns null for an inactive user', async () => {
+      mockPrisma.user.findUnique.mockResolvedValue(null);
+
+      expect(await service.validatePayload(claims)).toBeNull();
+      expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
+        where: { id: claims.sub, deletedAt: null, active: true },
       });
     });
 

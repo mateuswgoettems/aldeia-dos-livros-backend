@@ -187,6 +187,30 @@ describe('UserService', () => {
     });
   });
 
+  describe('setActive', () => {
+    it('revokes tokens when deactivating', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+
+      await service.setActive(1, false);
+
+      const { data } = mockPrisma.user.update.mock.calls[0][0];
+      expect(data.active).toBe(false);
+      expect(data.tokenVersion).toEqual({ increment: 1 });
+    });
+
+    it('does not bump the token version when activating', async () => {
+      mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+
+      await service.setActive(1, true);
+
+      const { data } = mockPrisma.user.update.mock.calls[0][0];
+      expect(data.active).toBe(true);
+      expect(data.tokenVersion).toBeUndefined();
+    });
+  });
+
   describe('remove', () => {
     it('should soft-delete the user when all loans are returned', async () => {
       mockPrisma.user.findFirst.mockResolvedValue({ id: 1 });
