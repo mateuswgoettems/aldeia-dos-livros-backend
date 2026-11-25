@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CopyStatus } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
@@ -37,6 +41,11 @@ export class CopyService {
   }
 
   async create(input: CreateCopyInput) {
+    if (input.status === CopyStatus.BORROWED) {
+      throw new BadRequestException(
+        'BORROWED is set by the loan flow and cannot be chosen',
+      );
+    }
     const agg = await this.prisma.copy.aggregate({ _max: { code: true } });
     const maxCode = agg._max.code;
     const next = maxCode ? parseInt(maxCode, 10) + 1 : 1;
@@ -49,7 +58,22 @@ export class CopyService {
   }
 
   async update(id: number, input: UpdateCopyInput) {
-    await this.findOne(id);
+    const copy = await this.findOne(id);
+    if (input.status && input.status !== copy.status) {
+      if (input.status === CopyStatus.BORROWED) {
+        throw new BadRequestException(
+          'BORROWED is set by the loan flow and cannot be chosen',
+        );
+      }
+      const openLoan = await this.prisma.loan.findFirst({
+        where: { copyId: id, deletedAt: null, return: { is: null } },
+      });
+      if (openLoan) {
+        throw new BadRequestException(
+          `Copy #${id} has an open loan; its status is managed by the loan/return flow`,
+        );
+      }
+    }
     return this.prisma.copy.update({
       where: { id },
       data: input,
