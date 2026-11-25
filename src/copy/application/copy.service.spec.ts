@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { CopyStatus } from '@prisma/client';
+import { CopyStatus, Prisma } from '@prisma/client';
 import { CopyService } from './copy.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 
@@ -10,8 +10,8 @@ const mockPrisma = {
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
-    aggregate: jest.fn(),
   },
+  $queryRaw: jest.fn(),
   loan: { findFirst: jest.fn() },
 };
 
@@ -65,7 +65,7 @@ describe('CopyService', () => {
   });
 
   it('create defaults status to AVAILABLE', async () => {
-    mockPrisma.copy.aggregate.mockResolvedValue({ _max: { code: null } });
+    mockPrisma.$queryRaw.mockResolvedValue([{ nextval: 1n }]);
     mockPrisma.copy.create.mockResolvedValue({
       id: 1,
       code: '00001',
@@ -81,7 +81,7 @@ describe('CopyService', () => {
   });
 
   it('create generates a padded sequential code', async () => {
-    mockPrisma.copy.aggregate.mockResolvedValue({ _max: { code: '00003' } });
+    mockPrisma.$queryRaw.mockResolvedValue([{ nextval: 4n }]);
     mockPrisma.copy.create.mockResolvedValue({
       id: 4,
       code: '00004',
@@ -101,7 +101,7 @@ describe('CopyService', () => {
   });
 
   it('create uses 00001 when no copies exist yet', async () => {
-    mockPrisma.copy.aggregate.mockResolvedValue({ _max: { code: null } });
+    mockPrisma.$queryRaw.mockResolvedValue([{ nextval: 1n }]);
     mockPrisma.copy.create.mockResolvedValue({
       id: 1,
       code: '00001',
@@ -118,6 +118,75 @@ describe('CopyService', () => {
         data: expect.objectContaining({ code: '00001' }),
       }),
     );
+  });
+
+  it('create does not produce 00NaN when the max code is a seed code', async () => {
+    // seeded S-codes no longer matter: the code comes from the sequence
+    mockPrisma.$queryRaw.mockResolvedValue([{ nextval: 1n }]);
+    mockPrisma.copy.create.mockResolvedValue({ id: 1 });
+
+    await service.create({ publicationId: 1 });
+
+    expect(mockPrisma.copy.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          code: expect.not.stringContaining('NaN'),
+        }),
+      }),
+    );
+  });
+
+  it('create keeps growing past 99999', async () => {
+    mockPrisma.$queryRaw.mockResolvedValue([{ nextval: 123456n }]);
+    mockPrisma.copy.create.mockResolvedValue({ id: 1 });
+    await service.create({ publicationId: 1 });
+    expect(mockPrisma.copy.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ code: '123456' }),
+      }),
+    );
+  });
+
+  it('create retries once with a fresh sequence value on P2002', async () => {
+    mockPrisma.$queryRaw
+      .mockResolvedValueOnce([{ nextval: 5n }])
+      .mockResolvedValueOnce([{ nextval: 6n }]);
+    mockPrisma.copy.create
+      .mockRejectedValueOnce(
+        new Prisma.PrismaClientKnownRequestError('dup', {
+          code: 'P2002',
+          clientVersion: 'x',
+        }),
+      )
+      .mockResolvedValueOnce({ id: 6, code: '00006' });
+
+    await service.create({ publicationId: 1 });
+
+    expect(mockPrisma.copy.create).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.copy.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ code: '00006' }),
+      }),
+    );
+  });
+
+  it('create rethrows a second P2002', async () => {
+    mockPrisma.$queryRaw.mockResolvedValue([{ nextval: 5n }]);
+    mockPrisma.copy.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('dup', {
+        code: 'P2002',
+        clientVersion: 'x',
+      }),
+    );
+    await expect(service.create({ publicationId: 1 })).rejects.toThrow('dup');
+    expect(mockPrisma.copy.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('create rethrows other errors without retrying', async () => {
+    mockPrisma.$queryRaw.mockResolvedValue([{ nextval: 5n }]);
+    mockPrisma.copy.create.mockRejectedValue(new Error('boom'));
+    await expect(service.create({ publicationId: 1 })).rejects.toThrow('boom');
+    expect(mockPrisma.copy.create).toHaveBeenCalledTimes(1);
   });
 
   it('create rejects BORROWED', async () => {
