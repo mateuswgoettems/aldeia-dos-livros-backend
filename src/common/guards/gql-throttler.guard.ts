@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
-import { GqlExecutionContext } from '@nestjs/graphql';
+import { GqlContextType, GqlExecutionContext } from '@nestjs/graphql';
 import {
   ThrottlerGuard,
   ThrottlerModuleOptions,
@@ -58,6 +58,10 @@ export class GqlThrottlerGuard extends ThrottlerGuard {
    * would lock all of them out.
    */
   protected async shouldSkip(context: ExecutionContext): Promise<boolean> {
+    // As a global guard it also sees HTTP routes (/health, /metrics), which
+    // have no GraphQL context to read a request from.
+    if (context.getType<GqlContextType>() !== 'graphql') return true;
+
     // Without the shared secret the frontend cannot prove which visitor it is
     // calling for, so every call it proxies looks like one caller. Limiting
     // by address is off entirely until the secret exists, rather than on and
