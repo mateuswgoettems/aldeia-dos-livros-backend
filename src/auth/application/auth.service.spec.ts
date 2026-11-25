@@ -598,6 +598,7 @@ describe('AuthService', () => {
           new Prisma.PrismaClientKnownRequestError('conflict', {
             code: 'P2002',
             clientVersion: 'test',
+            meta: { target: ['matricula'] },
           }),
         )
         .mockResolvedValue({
@@ -609,6 +610,21 @@ describe('AuthService', () => {
       await service.signUp(signUpInput);
 
       expect(mockUserService.create).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not retry a unique collision on another field', async () => {
+      mockUserService.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('conflict', {
+          code: 'P2002',
+          clientVersion: 'test',
+          meta: { target: ['email'] },
+        }),
+      );
+
+      await expect(service.signUp(signUpInput)).rejects.toBeInstanceOf(
+        Prisma.PrismaClientKnownRequestError,
+      );
+      expect(mockUserService.create).toHaveBeenCalledTimes(1);
     });
 
     it('propagates non-collision errors', async () => {
