@@ -2,7 +2,11 @@ import { Args, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
 import { UserService } from '../application/user.service';
 import { PaginatedUsersObject, UserObject } from './graphql/user.type';
-import { CreateUserInput, UpdateUserInput } from './graphql/user.input';
+import {
+  CreateUserInput,
+  UpdateUserInput,
+  UserFilterInput,
+} from './graphql/user.input';
 import { PaginationInput } from '../../common/pagination/pagination.input';
 import { toUserObject } from './graphql/user.mapper';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
@@ -28,8 +32,10 @@ export class UserResolver {
   async users(
     @Args('pagination', { type: () => PaginationInput, nullable: true })
     pagination?: PaginationInput,
+    @Args('filter', { type: () => UserFilterInput, nullable: true })
+    filter?: UserFilterInput,
   ): Promise<PaginatedUsersObject> {
-    const result = await this.service.findAll(pagination);
+    const result = await this.service.findAll(pagination, filter);
     return { ...result, items: result.items.map(toUserObject) };
   }
 
