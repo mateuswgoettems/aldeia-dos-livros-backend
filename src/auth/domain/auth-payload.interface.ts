@@ -22,4 +22,6 @@ export interface JwtPayload extends AccountClaims {
    * signed in.
    */
   sid: string;
+  /** Unique id of a refresh token, so each one can be redeemed only once. */
+  jti?: string;
 }
