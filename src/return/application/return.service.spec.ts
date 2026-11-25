@@ -11,6 +11,7 @@ const mockPrisma = {
     findFirst: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    delete: jest.fn(),
   },
   loan: { findFirst: jest.fn() },
   copy: { updateMany: jest.fn() },
@@ -217,6 +218,47 @@ describe('ReturnService', () => {
     it('should throw NotFoundException when return not found', async () => {
       mockPrisma.return.findFirst.mockResolvedValue(null);
       await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('remove', () => {
+    beforeEach(() => {
+      mockPrisma.$transaction.mockImplementation(
+        (fn: (tx: unknown) => unknown) => fn(mockPrisma),
+      );
+      mockPrisma.return.findFirst.mockResolvedValue({
+        id: 3,
+        loanId: 1,
+        loan: { id: 1, copyId: 5 },
+      });
+    });
+
+    it('hard-deletes the return and sets the copy from AVAILABLE to BORROWED', async () => {
+      mockPrisma.copy.updateMany.mockResolvedValue({ count: 1 });
+
+      await expect(service.remove(3)).resolves.toBe(true);
+
+      expect(mockPrisma.copy.updateMany).toHaveBeenCalledWith({
+        where: { id: 5, deletedAt: null, status: CopyStatus.AVAILABLE },
+        data: { status: CopyStatus.BORROWED },
+      });
+      expect(mockPrisma.return.delete).toHaveBeenCalledWith({
+        where: { id: 3 },
+      });
+    });
+
+    it('throws BadRequest and deletes nothing when the copy is not AVAILABLE', async () => {
+      mockPrisma.copy.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(service.remove(3)).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.return.delete).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFound for an unknown return', async () => {
+      mockPrisma.return.findFirst.mockResolvedValue(null);
+
+      await expect(service.remove(99)).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.return.delete).not.toHaveBeenCalled();
     });
   });
 });

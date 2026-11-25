@@ -96,10 +96,24 @@ export class ReturnService {
   }
 
   async remove(id: number) {
-    await this.findOne(id);
-    await this.prisma.return.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    const { loan } = await this.findOne(id);
+    await this.prisma.$transaction(async (tx) => {
+      // Reopening the loan is only safe while the copy is still free: if it was
+      // lent again or marked lost/damaged, two active loans or a bad status follow.
+      const claimed = await tx.copy.updateMany({
+        where: {
+          id: loan.copyId,
+          deletedAt: null,
+          status: CopyStatus.AVAILABLE,
+        },
+        data: { status: CopyStatus.BORROWED },
+      });
+      if (claimed.count === 0) {
+        throw new BadRequestException(
+          `Copy #${loan.copyId} is no longer available (lent again or status changed); cannot undo return #${id}`,
+        );
+      }
+      await tx.return.delete({ where: { id } });
     });
     return true;
   }
