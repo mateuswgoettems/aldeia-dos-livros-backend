@@ -53,13 +53,24 @@ export function resolveClientIp(
 
 /**
  * How many proxies sit in front of the app, for Express's `trust proxy`.
- * Zero — the default — means the connection address is used as-is. Behind an
- * ingress that is the ingress itself, so a deployment that fronts the API
- * has to say so, and a value that is not a whole number stops the app rather
- * than silently attributing every request to the same place.
+ * Zero means the connection address is used as-is. Behind an ingress that is
+ * the ingress itself, so in production the value must be set explicitly (an
+ * explicit `0` is fine when nothing fronts the API). Outside production blank
+ * means 0. A value that is not a whole number stops the app rather than
+ * silently attributing every request to the same place.
  */
-export function resolveTrustProxyHops(raw: string | undefined): number {
-  if (!raw?.trim()) return 0;
+export function resolveTrustProxyHops(
+  raw: string | undefined,
+  nodeEnv: string | undefined,
+): number {
+  if (!raw?.trim()) {
+    if (nodeEnv === 'production') {
+      throw new Error(
+        'TRUST_PROXY_HOPS must be set to the number of proxies in front of the API when NODE_ENV=production',
+      );
+    }
+    return 0;
+  }
 
   const hops = Number(raw);
   if (!Number.isInteger(hops) || hops < 0) {

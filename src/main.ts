@@ -23,6 +23,7 @@ async function bootstrap() {
   // the same place. See src/common/security/client-ip.ts.
   const trustProxyHops = resolveTrustProxyHops(
     config.get<string>('TRUST_PROXY_HOPS'),
+    config.get<string>('NODE_ENV'),
   );
   app.getHttpAdapter().getInstance().set('trust proxy', trustProxyHops);
 
