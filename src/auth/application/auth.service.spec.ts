@@ -68,6 +68,7 @@ describe('AuthService', () => {
       [null, 1],
     ]);
     mockRedis.exists.mockResolvedValue(0);
+    mockRedis.set.mockResolvedValue('OK');
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -379,6 +380,15 @@ describe('AuthService', () => {
       entityType: 'user',
       tokenVersion: 2,
       sid: 'session-abc',
+      jti: 'jti-1',
+    };
+    const account = {
+      id: 1,
+      email: 'user@test.com',
+      role: UserRole.STUDENT,
+      mustChangePassword: false,
+      tokenVersion: 2,
+      deletedAt: null,
     };
 
     it('should return new tokens for a valid refresh token', async () => {
@@ -462,6 +472,60 @@ describe('AuthService', () => {
       await expect(service.refreshToken('orphan_token')).rejects.toThrow(
         UnauthorizedException,
       );
+    });
+
+    it('marks the jti used with SET NX for the refresh lifetime', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue(account);
+
+      await service.refreshToken('valid_refresh_token');
+
+      expect(mockRedis.set).toHaveBeenCalledWith(
+        'auth:used-refresh:jti-1',
+        '1',
+        'EX',
+        604800,
+        'NX',
+      );
+    });
+
+    it('rejects a reused refresh token and revokes its session', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue(account);
+      mockRedis.set.mockResolvedValueOnce(null);
+
+      await expect(service.refreshToken('used_token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockRedis.set).toHaveBeenCalledWith(
+        'auth:revoked-session:session-abc',
+        '1',
+        'EX',
+        604800,
+      );
+    });
+
+    it('rejects a refresh token without a jti', async () => {
+      mockJwtService.verify.mockReturnValue({ ...claims, jti: undefined });
+
+      await expect(service.refreshToken('legacy_token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      expect(mockRedis.set).not.toHaveBeenCalled();
+    });
+
+    it('signs the refresh token with a fresh jti and the access token without', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue(account);
+
+      await service.refreshToken('valid_refresh_token');
+
+      const [access, refresh] = mockJwtService.sign.mock.calls.map(
+        (c) => c[0] as JwtPayload,
+      );
+      expect(access.jti).toBeUndefined();
+      expect(refresh.jti).toEqual(expect.any(String));
+      expect(refresh.jti).not.toBe('jti-1');
     });
 
     it('should throw UnauthorizedException for an invalid refresh token', async () => {
