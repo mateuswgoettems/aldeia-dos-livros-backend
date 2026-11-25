@@ -503,4 +503,25 @@ describe('Auth (e2e)', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.refreshToken.accessToken).toBeDefined();
   });
+
+  it('should not accept a refresh token as a Bearer access token', async () => {
+    await seedOperator({ email: 'op2@e2e.com', password: 'SecurePass1!' });
+
+    const loginRes = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "op2@e2e.com", password: "SecurePass1!" }) {
+          refreshToken
+        }
+      }`,
+    );
+
+    const meRes = await gqlRequest(
+      app.getHttpServer(),
+      `query { me { id } }`,
+      undefined,
+      loginRes.body.data.login.refreshToken,
+    );
+    expect(meRes.body.errors[0].message).toMatch(/Unauthorized/i);
+  });
 });

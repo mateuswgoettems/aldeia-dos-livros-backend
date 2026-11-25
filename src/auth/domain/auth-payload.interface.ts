@@ -25,3 +25,9 @@ export interface JwtPayload extends AccountClaims {
   /** Unique id of a refresh token, so each one can be redeemed only once. */
   jti?: string;
 }
+
+/** What is actually signed: the payload plus the purpose of the token. */
+export interface SignedJwtPayload extends JwtPayload {
+  /** Stops a refresh token from passing as an access token, and vice versa. */
+  typ: 'access' | 'refresh';
+}
