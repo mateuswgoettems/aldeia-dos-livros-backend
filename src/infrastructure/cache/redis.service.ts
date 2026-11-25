@@ -15,7 +15,10 @@ export class RedisService
       port: config.get<number>('REDIS_PORT', 6379),
       password: config.get<string>('REDIS_PASSWORD') || undefined,
       lazyConnect: true,
-      maxRetriesPerRequest: null,
+      // Fail fast when Redis is down; the default retryStrategy still reconnects in the background.
+      enableOfflineQueue: false,
+      maxRetriesPerRequest: 1,
+      commandTimeout: config.get<number>('REDIS_COMMAND_TIMEOUT_MS', 1000),
     });
   }
 
