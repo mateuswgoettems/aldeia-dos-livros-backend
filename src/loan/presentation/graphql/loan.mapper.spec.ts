@@ -131,4 +131,37 @@ describe('toLoanObject', () => {
     expect(result.copy).toBeUndefined();
     expect(result.user).toBeUndefined();
   });
+
+  describe('isOverdue (library timezone)', () => {
+    const due = new Date('2026-11-25T00:00:00Z');
+    afterEach(() => jest.useRealTimers());
+
+    it.each([
+      ['2026-11-25T00:30:00Z', false], // 24/11 21:30 BRT
+      ['2026-11-26T02:00:00Z', false], // 25/11 23:00 BRT, still the due day
+      ['2026-11-26T03:00:00Z', true], // 26/11 00:00 BRT
+    ])('at %s isOverdue is %s', (instant, expected) => {
+      jest.useFakeTimers().setSystemTime(new Date(instant));
+      expect(toLoanObject({ ...base, expectedReturnDate: due }).isOverdue).toBe(
+        expected,
+      );
+    });
+
+    it('never flags a returned loan', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-30T12:00:00Z'));
+      const returned = {
+        id: 1,
+        loanId: base.id,
+        returnDate: now,
+        operatorId: 1,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      } as unknown as Return;
+      expect(
+        toLoanObject({ ...base, expectedReturnDate: due, return: returned })
+          .isOverdue,
+      ).toBe(false);
+    });
+  });
 });

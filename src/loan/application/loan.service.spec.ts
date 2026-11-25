@@ -163,6 +163,25 @@ describe('LoanService', () => {
     });
   });
 
+  describe('findOverdue', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('compares against the library-timezone date, not the current instant', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-11-25T00:30:00Z'));
+      mockPrisma.loan.findMany.mockResolvedValue([]);
+
+      await service.findOverdue();
+
+      expect(mockPrisma.loan.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            expectedReturnDate: { lt: new Date('2026-11-24T00:00:00Z') },
+          }),
+        }),
+      );
+    });
+  });
+
   describe('findByUser', () => {
     it('includes the return relation so returned loans can be distinguished', async () => {
       mockPrisma.loan.findMany.mockResolvedValue([]);
