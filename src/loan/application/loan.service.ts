@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { CopyStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
+import { libraryToday } from './library-today';
 import {
   CreateLoanInput,
   LoanFilterInput,
@@ -129,7 +130,7 @@ export class LoanService {
     return this.prisma.loan.findMany({
       where: {
         deletedAt: null,
-        expectedReturnDate: { lt: new Date() },
+        expectedReturnDate: { lt: libraryToday() },
         return: null,
       },
       include: {
