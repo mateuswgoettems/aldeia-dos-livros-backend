@@ -6,6 +6,9 @@ import {
 import { CopyStatus, Prisma } from '@prisma/client';
 
 /** Content types a cover may be, and the extension each is stored under. */
+// Same limit as the frontend's MAX_COVER_BYTES.
+const MAX_COVER_BYTES = 5 * 1024 * 1024;
+
 const COVER_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
@@ -262,8 +265,14 @@ export class PublicationService {
 
     const previous = await this.findOne(publicationId);
 
-    if (!(await this.storage.objectExists(key))) {
+    const size = await this.storage.getObjectSize(key);
+    if (size === null) {
       throw new BadRequestException(`Nothing was uploaded to "${key}"`);
+    }
+    if (size > MAX_COVER_BYTES) {
+      // Best effort: the request fails either way.
+      await this.storage.deleteObject(key).catch(() => undefined);
+      throw new BadRequestException('The cover must be 5 MB or smaller');
     }
 
     const updated = await this.prisma.publication.update({
