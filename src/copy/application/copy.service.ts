@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { CopyStatus } from '@prisma/client';
+import { CopyStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   CreateCopyInput,
@@ -46,15 +46,30 @@ export class CopyService {
         'BORROWED is set by the loan flow and cannot be chosen',
       );
     }
-    const agg = await this.prisma.copy.aggregate({ _max: { code: true } });
-    const maxCode = agg._max.code;
-    const next = maxCode ? parseInt(maxCode, 10) + 1 : 1;
-    const code = next.toString().padStart(5, '0');
+    const attempt = async () => {
+      const [{ nextval }] = await this.prisma.$queryRaw<
+        { nextval: bigint }[]
+      >`SELECT nextval('copy_code_seq')`;
+      return this.prisma.copy.create({
+        data: {
+          ...input,
+          code: nextval.toString().padStart(5, '0'),
+          status: input.status ?? CopyStatus.AVAILABLE,
+        },
+        include: { publication: true },
+      });
+    };
 
-    return this.prisma.copy.create({
-      data: { ...input, code, status: input.status ?? CopyStatus.AVAILABLE },
-      include: { publication: true },
-    });
+    try {
+      return await attempt();
+    } catch (err) {
+      // A numeric code inserted by hand can still collide with the sequence.
+      const isUniqueCollision =
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002';
+      if (!isUniqueCollision) throw err;
+      return attempt();
+    }
   }
 
   async update(id: number, input: UpdateCopyInput) {
