@@ -1,7 +1,6 @@
 import {
   Author,
   AuthorPublication,
-  Copy,
   Publication,
   PublicationType,
 } from '@prisma/client';
@@ -13,12 +12,11 @@ import { toAuthorObject } from '../../../author/presentation/graphql/author.mapp
 /**
  * Publication as returned by the service queries: the scalar columns plus any
  * relations that were `include`d. Relations are optional so the same mapper
- * serves list queries (no copies) and detail queries (with copies).
+ * serves list and detail queries.
  */
 export type PublicationWithRelations = Publication & {
   publicationType?: PublicationType | null;
   authors?: (AuthorPublication & { author: Author })[];
-  copies?: Copy[];
 };
 
 export function toPublicationObject(
