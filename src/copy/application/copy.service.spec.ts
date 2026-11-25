@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { CopyStatus } from '@prisma/client';
 import { CopyService } from './copy.service';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
@@ -12,6 +12,7 @@ const mockPrisma = {
     update: jest.fn(),
     aggregate: jest.fn(),
   },
+  loan: { findFirst: jest.fn() },
 };
 
 describe('CopyService', () => {
@@ -117,5 +118,53 @@ describe('CopyService', () => {
         data: expect.objectContaining({ code: '00001' }),
       }),
     );
+  });
+
+  it('create rejects BORROWED', async () => {
+    await expect(
+      service.create({ publicationId: 1, status: CopyStatus.BORROWED }),
+    ).rejects.toThrow(BadRequestException);
+    expect(mockPrisma.copy.create).not.toHaveBeenCalled();
+  });
+
+  describe('update', () => {
+    const existing = { id: 1, status: CopyStatus.BORROWED };
+
+    beforeEach(() => {
+      mockPrisma.copy.findFirst.mockResolvedValue(existing);
+      mockPrisma.copy.update.mockResolvedValue({});
+    });
+
+    it('rejects a status change on a copy with an open loan', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue({ id: 9 });
+      await expect(
+        service.update(1, { status: CopyStatus.AVAILABLE }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.copy.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects BORROWED', async () => {
+      mockPrisma.copy.findFirst.mockResolvedValue({
+        id: 1,
+        status: CopyStatus.AVAILABLE,
+      });
+      await expect(
+        service.update(1, { status: CopyStatus.BORROWED }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.copy.update).not.toHaveBeenCalled();
+    });
+
+    it('allows a status change without an open loan', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue(null);
+      await service.update(1, { status: CopyStatus.DAMAGED });
+      expect(mockPrisma.copy.update).toHaveBeenCalled();
+    });
+
+    it('allows updates that leave the status alone', async () => {
+      await service.update(1, { status: CopyStatus.BORROWED });
+      await service.update(1, { publicationId: 2 });
+      expect(mockPrisma.loan.findFirst).not.toHaveBeenCalled();
+      expect(mockPrisma.copy.update).toHaveBeenCalledTimes(2);
+    });
   });
 });

@@ -13,7 +13,7 @@ const mockPrisma = {
     update: jest.fn(),
   },
   loan: { findFirst: jest.fn() },
-  copy: { update: jest.fn() },
+  copy: { updateMany: jest.fn() },
   $transaction: jest.fn(),
 };
 
@@ -83,6 +83,31 @@ describe('ReturnService', () => {
 
       expect(result).toEqual(mockReturn);
       expect(mockPrisma.$transaction).toHaveBeenCalled();
+      expect(mockPrisma.copy.updateMany).toHaveBeenCalledWith({
+        where: { id: 5, status: CopyStatus.BORROWED },
+        data: { status: CopyStatus.AVAILABLE },
+      });
+    });
+
+    it('only flips BORROWED copies, leaving DAMAGED/MAINTENANCE alone', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue({
+        id: 1,
+        copyId: 5,
+        return: null,
+      });
+      mockPrisma.$transaction.mockImplementation((ops: Promise<unknown>[]) =>
+        Promise.all(ops),
+      );
+      mockPrisma.return.create.mockResolvedValue({ id: 1 });
+      mockPrisma.copy.updateMany.mockResolvedValue({ count: 0 });
+
+      await service.create(createInput, SESSION_OPERATOR_ID);
+
+      expect(mockPrisma.copy.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 5, status: CopyStatus.BORROWED },
+        }),
+      );
     });
 
     it('records the operator from the session, not one sent by the client', async () => {
@@ -95,7 +120,7 @@ describe('ReturnService', () => {
         Promise.all(ops),
       );
       mockPrisma.return.create.mockResolvedValue({ id: 1 });
-      mockPrisma.copy.update.mockResolvedValue({});
+      mockPrisma.copy.updateMany.mockResolvedValue({});
 
       await service.create(
         { ...createInput, operatorId: 999 },
@@ -153,7 +178,7 @@ describe('ReturnService', () => {
         Promise.all(ops),
       );
       mockPrisma.return.create.mockResolvedValue({ id: 1 });
-      mockPrisma.copy.update.mockResolvedValue({});
+      mockPrisma.copy.updateMany.mockResolvedValue({});
 
       await service.create({ loanId: 1 }, SESSION_OPERATOR_ID);
 
