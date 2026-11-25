@@ -8,6 +8,7 @@ import { Prisma, UserRole } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
   CreateUserInput,
+  UserFilterInput,
   UpdateUserInput,
 } from '../presentation/graphql/user.input';
 import { PaginationInput } from '../../common/pagination/pagination.input';
@@ -20,16 +21,24 @@ import {
 export class UserService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async findAll(pagination?: PaginationInput) {
+  async findAll(pagination?: PaginationInput, filter?: UserFilterInput) {
     const { skip, take } = toPrismaSkipTake(pagination);
+    const where: Prisma.UserWhereInput = { deletedAt: null };
+    if (filter?.active != null) where.active = filter.active;
+    const search = filter?.search?.trim();
+    if (search) {
+      where.OR = ['fullName', 'email', 'username', 'cpf', 'matricula'].map(
+        (f) => ({ [f]: { contains: search, mode: 'insensitive' } }),
+      );
+    }
     const [items, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
-        where: { deletedAt: null },
+        where,
         orderBy: { fullName: 'asc' },
         skip,
         take,
       }),
-      this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.user.count({ where }),
     ]);
     return toPaginatedResult(items, total, pagination);
   }
