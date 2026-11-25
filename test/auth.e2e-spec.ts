@@ -446,6 +446,37 @@ describe('Auth (e2e)', () => {
     expect(res.body.errors[0].message).toMatch(/already in use/i);
   });
 
+  it('rejects signUp with an operator email and keeps the operator login working', async () => {
+    await seedOperator({ email: 'op@e2e.com', password: 'SecurePass1!' });
+
+    const res = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        signUp(input: {
+          cpf: "444.444.444-44"
+          fullName: "Intruso"
+          username: "intruso"
+          email: "op@e2e.com"
+          password: "Other@1234"
+        }) {
+          accessToken
+        }
+      }`,
+    );
+    expect(res.body.errors?.[0].message).toMatch(/already in use/i);
+
+    const login = await gqlRequest(
+      app.getHttpServer(),
+      `mutation {
+        login(input: { email: "op@e2e.com", password: "SecurePass1!" }) {
+          entityType
+        }
+      }`,
+    );
+    expect(login.body.errors).toBeUndefined();
+    expect(login.body.data.login.entityType).toBe('operator');
+  });
+
   it('should refresh tokens with a valid refresh token', async () => {
     await seedOperator({ email: 'op@e2e.com', password: 'SecurePass1!' });
 
