@@ -17,6 +17,7 @@ import {
   AccountClaims,
   EntityType,
   JwtPayload,
+  SignedJwtPayload,
 } from '../domain/auth-payload.interface';
 import { AuthToken } from '../presentation/graphql/auth-token.type';
 import { ChangePasswordInput } from '../presentation/graphql/change-password.input';
@@ -177,12 +178,16 @@ export class AuthService {
   }
 
   async refreshToken(token: string): Promise<AuthToken> {
-    let claims: JwtPayload;
+    let claims: SignedJwtPayload;
     try {
-      claims = this.jwtService.verify<JwtPayload>(token, {
+      claims = this.jwtService.verify<SignedJwtPayload>(token, {
         secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
       });
     } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    if (claims.typ !== 'refresh') {
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
@@ -354,13 +359,16 @@ export class AuthService {
   ): AuthToken {
     const payload: JwtPayload = { ...claims, sid };
 
-    const accessToken = this.jwtService.sign(payload, {
-      secret: this.config.getOrThrow<string>('JWT_SECRET'),
-      expiresIn: this.config.get<string>('JWT_EXPIRATION', '15m'),
-    });
+    const accessToken = this.jwtService.sign(
+      { ...payload, typ: 'access' },
+      {
+        secret: this.config.getOrThrow<string>('JWT_SECRET'),
+        expiresIn: this.config.get<string>('JWT_EXPIRATION', '15m'),
+      },
+    );
 
     const refreshToken = this.jwtService.sign(
-      { ...payload, jti: randomUUID() },
+      { ...payload, typ: 'refresh', jti: randomUUID() },
       {
         secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
         expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRATION', '7d'),

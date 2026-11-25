@@ -51,7 +51,7 @@ const mockJwtService = {
 };
 
 const mockConfig = {
-  getOrThrow: jest.fn().mockReturnValue('secret'),
+  getOrThrow: jest.fn((key: string) => `${key}_value`),
   get: jest.fn((key: string) =>
     key === 'JWT_REFRESH_EXPIRATION' ? '7d' : '15m',
   ),
@@ -393,6 +393,7 @@ describe('AuthService', () => {
       tokenVersion: 2,
       sid: 'session-abc',
       jti: 'jti-1',
+      typ: 'refresh',
     };
     const account = {
       id: 1,
@@ -550,6 +551,35 @@ describe('AuthService', () => {
       expect(access.jti).toBeUndefined();
       expect(refresh.jti).toEqual(expect.any(String));
       expect(refresh.jti).not.toBe('jti-1');
+    });
+
+    it('rejects an access token, even when it verifies', async () => {
+      mockJwtService.verify.mockReturnValue({ ...claims, typ: 'access' });
+
+      await expect(service.refreshToken('access_token')).rejects.toThrow(
+        'Invalid or expired refresh token',
+      );
+      expect(mockRedis.set).not.toHaveBeenCalled();
+    });
+
+    it('rejects a token without typ', async () => {
+      mockJwtService.verify.mockReturnValue({ ...claims, typ: undefined });
+
+      await expect(service.refreshToken('old_token')).rejects.toThrow(
+        'Invalid or expired refresh token',
+      );
+    });
+
+    it('signs typ access and typ refresh', async () => {
+      mockJwtService.verify.mockReturnValue(claims);
+      mockPrisma.user.findUnique.mockResolvedValue(account);
+
+      await service.refreshToken('valid_refresh_token');
+
+      const [access, refresh] = mockJwtService.sign.mock.calls.map(
+        (c) => (c[0] as { typ: string }).typ,
+      );
+      expect([access, refresh]).toEqual(['access', 'refresh']);
     });
 
     it('should throw UnauthorizedException for an invalid refresh token', async () => {
