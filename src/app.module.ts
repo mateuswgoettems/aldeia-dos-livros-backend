@@ -1,5 +1,6 @@
 import { HttpStatus, Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { GqlThrottlerGuard } from './common/guards/gql-throttler.guard';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
@@ -160,6 +161,9 @@ import { StatsModule } from './stats/stats.module';
     HealthModule,
     StatsModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: GqlThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: GqlThrottlerGuard },
+    { provide: APP_FILTER, useClass: PrismaExceptionFilter },
+  ],
 })
 export class AppModule {}
