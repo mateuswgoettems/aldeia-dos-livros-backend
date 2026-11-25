@@ -156,7 +156,12 @@ export class LoanService {
   }
 
   async remove(id: number) {
-    await this.findOne(id);
+    const loan = await this.findOne(id);
+    if (!loan.return) {
+      throw new BadRequestException(
+        `Loan #${id} has not been returned and cannot be removed`,
+      );
+    }
     await this.prisma.loan.update({
       where: { id },
       data: { deletedAt: new Date() },
