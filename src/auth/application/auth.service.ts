@@ -285,7 +285,7 @@ export class AuthService {
   ): Promise<{ claims: AccountClaims; passwordHash: string } | null> {
     if (entityType === 'user') {
       const user = await this.prisma.user.findUnique({
-        where: { id, deletedAt: null },
+        where: { id, deletedAt: null, active: true },
       });
       return user
         ? { claims: toUserClaims(user), passwordHash: user.passwordHash }
@@ -322,7 +322,7 @@ export class AuthService {
     email: string,
   ): Promise<{ claims: AccountClaims; passwordHash: string } | null> {
     const user = await this.prisma.user.findUnique({
-      where: { email, deletedAt: null },
+      where: { email, deletedAt: null, active: true },
     });
 
     if (user) {
