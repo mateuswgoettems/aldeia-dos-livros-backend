@@ -139,6 +139,30 @@ describe('LoanService', () => {
     });
   });
 
+  describe('remove', () => {
+    beforeEach(() => mockPrisma.loan.update.mockClear());
+
+    it('should refuse to remove a loan without a return', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue({ id: 1, return: null });
+      await expect(service.remove(1)).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.loan.update).not.toHaveBeenCalled();
+    });
+
+    it('should soft-delete a returned loan', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue({ id: 1, return: { id: 5 } });
+      await expect(service.remove(1)).resolves.toBe(true);
+      expect(mockPrisma.loan.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { deletedAt: expect.any(Date) },
+      });
+    });
+
+    it('should throw NotFoundException when loan is missing', async () => {
+      mockPrisma.loan.findFirst.mockResolvedValue(null);
+      await expect(service.remove(99)).rejects.toThrow(NotFoundException);
+    });
+  });
+
   describe('findByUser', () => {
     it('includes the return relation so returned loans can be distinguished', async () => {
       mockPrisma.loan.findMany.mockResolvedValue([]);
