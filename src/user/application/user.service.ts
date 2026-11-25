@@ -119,7 +119,14 @@ export class UserService {
 
   async setActive(id: number, active: boolean) {
     await this.findOne(id);
-    return this.prisma.user.update({ where: { id }, data: { active } });
+    return this.prisma.user.update({
+      where: { id },
+      data: {
+        active,
+        // Deactivating revokes issued tokens so they stay dead after reactivation.
+        ...(active ? {} : { tokenVersion: { increment: 1 } }),
+      },
+    });
   }
 
   async remove(id: number) {
