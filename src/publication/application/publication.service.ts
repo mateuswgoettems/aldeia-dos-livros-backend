@@ -200,9 +200,31 @@ export class PublicationService {
 
   async remove(id: number) {
     await this.findOne(id);
-    await this.prisma.publication.update({
-      where: { id },
-      data: { deletedAt: new Date() },
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      // Soft-delete first, check after: createLoan's conditional updateMany also
+      // filters deletedAt: null, so row locks make one of the two lose.
+      await tx.copy.updateMany({
+        where: {
+          publicationId: id,
+          deletedAt: null,
+          status: { not: CopyStatus.BORROWED },
+        },
+        data: { deletedAt: now },
+      });
+      const onLoan = await tx.copy.count({
+        where: {
+          publicationId: id,
+          deletedAt: null,
+          status: CopyStatus.BORROWED,
+        },
+      });
+      if (onLoan > 0) {
+        throw new BadRequestException(
+          `Publication #${id} has copies on loan and cannot be removed`,
+        );
+      }
+      await tx.publication.update({ where: { id }, data: { deletedAt: now } });
     });
     return true;
   }
