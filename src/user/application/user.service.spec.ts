@@ -12,6 +12,7 @@ const mockPrisma = {
     update: jest.fn(),
     count: jest.fn(),
   },
+  operator: { findFirst: jest.fn() },
   loan: {
     findFirst: jest.fn(),
   },
@@ -32,6 +33,7 @@ describe('UserService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    mockPrisma.operator.findFirst.mockResolvedValue(null);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         UserService,
@@ -96,6 +98,49 @@ describe('UserService', () => {
     it('should throw NotFoundException when user not found', async () => {
       mockPrisma.user.findFirst.mockResolvedValue(null);
       await expect(service.findOne(99)).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('email shared with operators', () => {
+    it('create rejects an email used by an active operator', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce(null);
+      mockPrisma.operator.findFirst.mockResolvedValueOnce({ id: 5 });
+      await expect(service.create(validInput)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockPrisma.operator.findFirst).toHaveBeenCalledWith({
+        where: { email: validInput.email, deletedAt: null },
+      });
+      expect(mockPrisma.user.create).not.toHaveBeenCalled();
+    });
+
+    it('update rejects an email used by an active operator', async () => {
+      mockPrisma.user.findFirst.mockResolvedValueOnce({ id: 1 });
+      mockPrisma.operator.findFirst.mockResolvedValueOnce({ id: 5 });
+      await expect(service.update(1, { email: 'x@test.com' })).rejects.toThrow(
+        ConflictException,
+      );
+    });
+
+    it('update rejects an email used by another user', async () => {
+      mockPrisma.user.findFirst
+        .mockResolvedValueOnce({ id: 1 })
+        .mockResolvedValueOnce({ id: 2 });
+      await expect(service.update(1, { email: 'x@test.com' })).rejects.toThrow(
+        ConflictException,
+      );
+    });
+
+    it('update accepts a free email, excluding its own id', async () => {
+      mockPrisma.user.findFirst
+        .mockResolvedValueOnce({ id: 1 })
+        .mockResolvedValueOnce(null);
+      mockPrisma.user.update.mockResolvedValue({ id: 1 });
+      await service.update(1, { email: 'x@test.com' });
+      expect(mockPrisma.user.findFirst).toHaveBeenLastCalledWith({
+        where: { email: 'x@test.com', deletedAt: null, id: { not: 1 } },
+      });
+      expect(mockPrisma.user.update).toHaveBeenCalled();
     });
   });
 

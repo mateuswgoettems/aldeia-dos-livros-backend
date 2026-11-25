@@ -57,6 +57,7 @@ export class UserService {
     });
     if (exists)
       throw new ConflictException('Email, CPF or username already in use');
+    await this.assertEmailFreeOfOperators(data.email);
 
     const passwordHash = await hash(password, 10);
     const salt = passwordHash.substring(0, 29);
@@ -76,6 +77,15 @@ export class UserService {
     await this.findOne(id);
     const { password, ...data } = input;
 
+    if (data.email) {
+      await this.assertEmailFreeOfOperators(data.email);
+      const taken = await this.prisma.user.findFirst({
+        where: { email: data.email, deletedAt: null, id: { not: id } },
+      });
+      if (taken)
+        throw new ConflictException('Email, CPF or username already in use');
+    }
+
     const updateData: Prisma.UserUpdateInput = { ...data };
     if (password) {
       const passwordHash = await hash(password, 10);
@@ -87,6 +97,15 @@ export class UserService {
     }
 
     return this.prisma.user.update({ where: { id }, data: updateData });
+  }
+
+  // Login looks in `user` first, so an email shared with an operator locks them out.
+  private async assertEmailFreeOfOperators(email: string) {
+    const operator = await this.prisma.operator.findFirst({
+      where: { email, deletedAt: null },
+    });
+    if (operator)
+      throw new ConflictException('Email, CPF or username already in use');
   }
 
   async setActive(id: number, active: boolean) {

@@ -40,6 +40,7 @@ export class OperatorService {
       },
     });
     if (exists) throw new ConflictException('Email or username already in use');
+    await this.assertEmailFreeOfUsers(data.email);
 
     const passwordHash = await hash(password, 10);
     const salt = passwordHash.substring(0, 29);
@@ -53,6 +54,15 @@ export class OperatorService {
     await this.findOne(id);
     const { password, ...data } = input;
 
+    if (data.email) {
+      await this.assertEmailFreeOfUsers(data.email);
+      const taken = await this.prisma.operator.findFirst({
+        where: { email: data.email, deletedAt: null, id: { not: id } },
+      });
+      if (taken)
+        throw new ConflictException('Email or username already in use');
+    }
+
     const updateData: Prisma.OperatorUpdateInput = { ...data };
     if (password) {
       const passwordHash = await hash(password, 10);
@@ -64,6 +74,13 @@ export class OperatorService {
     }
 
     return this.prisma.operator.update({ where: { id }, data: updateData });
+  }
+
+  private async assertEmailFreeOfUsers(email: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
+    });
+    if (user) throw new ConflictException('Email or username already in use');
   }
 
   async remove(id: number) {
