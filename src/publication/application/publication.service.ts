@@ -87,7 +87,6 @@ export class PublicationService {
       include: {
         publicationType: true,
         authors: { include: { author: true } },
-        copies: { where: { deletedAt: null } },
       },
     });
     if (!pub) throw new NotFoundException(`Publication #${id} not found`);
