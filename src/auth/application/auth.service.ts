@@ -114,12 +114,18 @@ export class AuthService {
     return this.generateTokens(toUserClaims(user));
   }
 
-  async login(email: string, password: string): Promise<AuthToken> {
-    // Unknown emails are counted too, so the lockout itself does not reveal
-    // which accounts exist.
-    const attemptsKey = `auth:login-attempts:${email.toLowerCase()}`;
-    const attempts = await this.countLoginAttempt(attemptsKey);
-    if (attempts > MAX_LOGIN_ATTEMPTS) {
+  async login(
+    email: string,
+    password: string,
+    clientIp: string | null,
+  ): Promise<AuthToken> {
+    // Only failures count, per email+IP, so a stranger guessing an email
+    // cannot lock the owner out from another address. Unknown emails are
+    // counted too, so the lockout does not reveal which accounts exist. With
+    // no IP the bucket is per email: never unlimited.
+    const attemptsKey = `auth:login-attempts:${email.toLowerCase()}:${clientIp ?? 'unattributed'}`;
+    const failures = Number((await this.redis.get(attemptsKey)) ?? 0);
+    if (failures >= MAX_LOGIN_ATTEMPTS) {
       throw new HttpException(
         HttpException.createBody(
           'Too many login attempts. Try again later.',
@@ -136,6 +142,7 @@ export class AuthService {
       credentials?.passwordHash ?? UNKNOWN_ACCOUNT_HASH,
     );
     if (!credentials || !isValid) {
+      await this.recordFailedLogin(attemptsKey);
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -272,23 +279,18 @@ export class AuthService {
   }
 
   /**
-   * Returns how many attempts this key has made in the current window,
-   * including this one. SET NX EX and INCR run in one MULTI, so the window
+   * Counts one failed attempt for this key in the current window. SET NX EX and INCR run in one MULTI, so the window
    * starts at the first attempt and the counter can never be left without a
-   * TTL (which would lock the email out for good).
+   * TTL (which would lock the key out for good).
    */
-  private async countLoginAttempt(key: string): Promise<number> {
+  private async recordFailedLogin(key: string): Promise<void> {
     const results = await this.redis
       .multi()
       .set(key, 0, 'EX', LOGIN_ATTEMPT_WINDOW_SECONDS, 'NX')
       .incr(key)
       .exec();
-    const [error, attempts] = results?.[1] ?? [];
+    const [error] = results?.[1] ?? [];
     if (error) throw error;
-    if (typeof attempts !== 'number') {
-      throw new Error('Login attempt counter returned no count');
-    }
-    return attempts;
   }
 
   private async resolveCredentials(
