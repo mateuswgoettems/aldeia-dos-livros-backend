@@ -136,7 +136,25 @@ export class UserService {
 
     await this.prisma.user.update({
       where: { id },
-      data: { deletedAt: new Date() },
+      // Placeholders keep the unique columns free for re-registration and drop personal data (LGPD).
+      data: {
+        deletedAt: new Date(),
+        cpf: `del-${id}`,
+        username: `deleted_${id}`,
+        email: `deleted-${id}@anonymized.invalid`,
+        fullName: 'Removed user',
+        active: false,
+        phone: null,
+        streetAddress: null,
+        addressNumber: null,
+        neighborhood: null,
+        uf: null,
+        profession: null,
+        gender: null,
+        confirmationToken: null,
+        recoverToken: null,
+        tokenVersion: { increment: 1 },
+      },
     });
     return true;
   }
