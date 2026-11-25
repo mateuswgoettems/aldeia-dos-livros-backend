@@ -62,6 +62,7 @@ function toSeconds(expiration: string): number {
 }
 
 const revokedSessionKey = (sid: string) => `auth:revoked-session:${sid}`;
+const usedRefreshKey = (jti: string) => `auth:used-refresh:${jti}`;
 
 /** The token claims always mirror the account row, never the previous token. */
 function toUserClaims(user: User): AccountClaims {
@@ -156,17 +157,22 @@ export class AuthService {
    * token that could otherwise revive the session.
    */
   async logout(session: JwtPayload): Promise<boolean> {
-    const refreshExpiration = this.config.get<string>(
-      'JWT_REFRESH_EXPIRATION',
-      DEFAULT_REFRESH_EXPIRATION,
-    );
     await this.redis.set(
       revokedSessionKey(session.sid),
       '1',
       'EX',
-      toSeconds(refreshExpiration),
+      this.refreshTtlSeconds(),
     );
     return true;
+  }
+
+  private refreshTtlSeconds(): number {
+    return toSeconds(
+      this.config.get<string>(
+        'JWT_REFRESH_EXPIRATION',
+        DEFAULT_REFRESH_EXPIRATION,
+      ),
+    );
   }
 
   async refreshToken(token: string): Promise<AuthToken> {
@@ -176,6 +182,25 @@ export class AuthService {
         secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
       });
     } catch {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    // Tokens issued before jti existed cannot be tracked, so they are refused.
+    if (!claims.jti) {
+      throw new UnauthorizedException('Invalid or expired refresh token');
+    }
+
+    // NX makes redeeming atomic: of two concurrent uses only one gets 'OK'.
+    const firstUse = await this.redis.set(
+      usedRefreshKey(claims.jti),
+      '1',
+      'EX',
+      this.refreshTtlSeconds(),
+      'NX',
+    );
+    if (!firstUse) {
+      // A spent token came back: it may have leaked, so end the whole session.
+      await this.logout(claims);
       throw new UnauthorizedException('Invalid or expired refresh token');
     }
 
@@ -333,10 +358,13 @@ export class AuthService {
       expiresIn: this.config.get<string>('JWT_EXPIRATION', '15m'),
     });
 
-    const refreshToken = this.jwtService.sign(payload, {
-      secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
-      expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRATION', '7d'),
-    });
+    const refreshToken = this.jwtService.sign(
+      { ...payload, jti: randomUUID() },
+      {
+        secret: this.config.getOrThrow<string>('JWT_REFRESH_SECRET'),
+        expiresIn: this.config.get<string>('JWT_REFRESH_EXPIRATION', '7d'),
+      },
+    );
 
     return {
       accessToken,
