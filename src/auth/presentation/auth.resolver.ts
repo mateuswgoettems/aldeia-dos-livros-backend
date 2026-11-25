@@ -1,5 +1,6 @@
-import { Args, Mutation, Resolver } from '@nestjs/graphql';
+import { Args, Context, Mutation, Resolver } from '@nestjs/graphql';
 import { UseGuards } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Throttle } from '@nestjs/throttler';
 import { AuthService } from '../application/auth.service';
 import { AuthToken } from './graphql/auth-token.type';
@@ -10,6 +11,7 @@ import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtPayload } from '../domain/auth-payload.interface';
 import { GqlThrottlerGuard } from '../../common/guards/gql-throttler.guard';
+import { resolveClientIp } from '../../common/security/client-ip';
 
 /**
  * Tighter than the rest of the API: these four mutations are the ones worth
@@ -23,16 +25,26 @@ const AUTH_THROTTLE = {
 @Resolver()
 // Per address, and only where an address could be established — a visitor
 // proxied by the frontend is counted by their own, never by the frontend's.
-// Password guessing against one account is limited separately, per email,
-// in AuthService.
+// Password guessing is limited separately, per email and address and counting
+// only failures, in AuthService.
 @UseGuards(GqlThrottlerGuard)
 @Throttle({ default: AUTH_THROTTLE })
 export class AuthResolver {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly config: ConfigService,
+  ) {}
 
   @Mutation(() => AuthToken)
-  login(@Args('input') input: LoginInput): Promise<AuthToken> {
-    return this.authService.login(input.email, input.password);
+  login(
+    @Args('input') input: LoginInput,
+    @Context('req') req: Parameters<typeof resolveClientIp>[0],
+  ): Promise<AuthToken> {
+    const clientIp = resolveClientIp(
+      req,
+      this.config.get<string>('INTERNAL_PROXY_SECRET'),
+    );
+    return this.authService.login(input.email, input.password, clientIp);
   }
 
   @Mutation(() => AuthToken)

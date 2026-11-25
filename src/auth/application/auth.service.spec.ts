@@ -28,17 +28,17 @@ const mockRedisMulti = {
 
 const mockRedis = {
   multi: jest.fn(() => mockRedisMulti),
+  get: jest.fn(),
   del: jest.fn(),
   set: jest.fn(),
   exists: jest.fn(),
 };
 
-/** Makes the next login attempt count as the `attempt`-th one in its window. */
-function givenLoginAttempt(attempt: number) {
-  mockRedisMulti.exec.mockResolvedValue([
-    [null, 'OK'],
-    [null, attempt],
-  ]);
+const IP = '203.0.113.7';
+
+/** Makes the counter read as `failures` failed logins already in the window. */
+function givenFailedLogins(failures: number) {
+  mockRedis.get.mockResolvedValue(String(failures));
 }
 
 const mockUserService = {
@@ -62,7 +62,11 @@ describe('AuthService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
-    givenLoginAttempt(1);
+    givenFailedLogins(0);
+    mockRedisMulti.exec.mockResolvedValue([
+      [null, 'OK'],
+      [null, 1],
+    ]);
     mockRedis.exists.mockResolvedValue(0);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -90,7 +94,7 @@ describe('AuthService', () => {
         deletedAt: null,
       });
 
-      const result = await service.login('user@test.com', 'password123');
+      const result = await service.login('user@test.com', 'password123', IP);
 
       expect(result.accessToken).toBe('signed_token');
       expect(result.refreshToken).toBe('signed_token');
@@ -107,7 +111,7 @@ describe('AuthService', () => {
         deletedAt: null,
       });
 
-      const result = await service.login('op@test.com', 'password123');
+      const result = await service.login('op@test.com', 'password123', IP);
 
       expect(result.entityType).toBe('operator');
       expect(result.role).toBe('OPERATOR');
@@ -123,7 +127,7 @@ describe('AuthService', () => {
         deletedAt: null,
       });
 
-      const result = await service.login('user@test.com', 'password123');
+      const result = await service.login('user@test.com', 'password123', IP);
 
       expect(result.mustChangePassword).toBe(true);
       expect(mockJwtService.sign).toHaveBeenCalledWith(
@@ -142,8 +146,8 @@ describe('AuthService', () => {
         deletedAt: null,
       });
 
-      await service.login('user@test.com', 'password123');
-      await service.login('user@test.com', 'password123');
+      await service.login('user@test.com', 'password123', IP);
+      await service.login('user@test.com', 'password123', IP);
 
       const sessionIds = mockJwtService.sign.mock.calls.map(
         ([payload]: [{ sid: string }]) => payload.sid,
@@ -164,7 +168,7 @@ describe('AuthService', () => {
         deletedAt: null,
       });
 
-      await service.login('user@test.com', 'password123');
+      await service.login('user@test.com', 'password123', IP);
 
       expect(mockJwtService.sign).toHaveBeenCalledWith(
         expect.objectContaining({ tokenVersion: 7 }),
@@ -181,7 +185,7 @@ describe('AuthService', () => {
         deletedAt: null,
       });
 
-      const result = await service.login('op@test.com', 'password123');
+      const result = await service.login('op@test.com', 'password123', IP);
 
       expect(result.mustChangePassword).toBe(false);
     });
@@ -190,7 +194,7 @@ describe('AuthService', () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
       mockPrisma.operator.findUnique.mockResolvedValue(null);
 
-      await expect(service.login('nope@test.com', 'pw')).rejects.toThrow(
+      await expect(service.login('nope@test.com', 'pw', IP)).rejects.toThrow(
         UnauthorizedException,
       );
     });
@@ -205,7 +209,7 @@ describe('AuthService', () => {
       });
 
       await expect(
-        service.login('user@test.com', 'wrong_password'),
+        service.login('user@test.com', 'wrong_password', IP),
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -218,15 +222,15 @@ describe('AuthService', () => {
         deletedAt: null,
       };
 
-      it('counts every attempt per lowercased email in a window that expires', async () => {
+      it('counts failures per lowercased email and IP in a window that expires', async () => {
         mockPrisma.user.findUnique.mockResolvedValue(null);
         mockPrisma.operator.findUnique.mockResolvedValue(null);
 
-        await expect(service.login('Nope@Test.com', 'pw')).rejects.toThrow(
+        await expect(service.login('Nope@Test.com', 'pw', IP)).rejects.toThrow(
           UnauthorizedException,
         );
 
-        const key = 'auth:login-attempts:nope@test.com';
+        const key = `auth:login-attempts:nope@test.com:${IP}`;
         expect(mockRedisMulti.set).toHaveBeenCalledWith(
           key,
           0,
@@ -237,21 +241,44 @@ describe('AuthService', () => {
         expect(mockRedisMulti.incr).toHaveBeenCalledWith(key);
       });
 
-      it('still allows the fifth attempt in the window', async () => {
-        givenLoginAttempt(5);
+      it('falls back to an unattributed bucket per email without an IP', async () => {
         mockPrisma.user.findUnique.mockResolvedValue(validUser);
 
-        const result = await service.login('user@test.com', 'password123');
+        await expect(
+          service.login('user@test.com', 'wrong_password', null),
+        ).rejects.toThrow(UnauthorizedException);
+
+        expect(mockRedis.get).toHaveBeenCalledWith(
+          'auth:login-attempts:user@test.com:unattributed',
+        );
+        expect(mockRedisMulti.incr).toHaveBeenCalledWith(
+          'auth:login-attempts:user@test.com:unattributed',
+        );
+      });
+
+      it('does not count successful logins', async () => {
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        await service.login('user@test.com', 'password123', IP);
+
+        expect(mockRedisMulti.incr).not.toHaveBeenCalled();
+      });
+
+      it('still allows the sixth try after five failures are not yet recorded', async () => {
+        givenFailedLogins(4);
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        const result = await service.login('user@test.com', 'password123', IP);
 
         expect(result.accessToken).toBe('signed_token');
       });
 
-      it('rejects with 429 past the fifth attempt, even with the right password, without looking up the account', async () => {
-        givenLoginAttempt(6);
+      it('rejects with 429 after five failures from the same email+IP, even with the right password, without looking up the account', async () => {
+        givenFailedLogins(5);
         mockPrisma.user.findUnique.mockResolvedValue(validUser);
 
         const error: unknown = await service
-          .login('user@test.com', 'password123')
+          .login('user@test.com', 'password123', IP)
           .catch((err: unknown) => err);
 
         expect(error).toBeInstanceOf(HttpException);
@@ -261,13 +288,28 @@ describe('AuthService', () => {
         expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       });
 
-      it('resets the counter after a successful login', async () => {
+      it('lets the right password in from another IP while one IP is locked out', async () => {
+        const lockedKey = 'auth:login-attempts:user@test.com:198.51.100.9';
+        mockRedis.get.mockImplementation((key: string) =>
+          Promise.resolve(key === lockedKey ? '6' : null),
+        );
         mockPrisma.user.findUnique.mockResolvedValue(validUser);
 
-        await service.login('User@Test.com', 'password123');
+        await expect(
+          service.login('user@test.com', 'password123', '198.51.100.9'),
+        ).rejects.toThrow(HttpException);
+        const result = await service.login('user@test.com', 'password123', IP);
+
+        expect(result.accessToken).toBe('signed_token');
+      });
+
+      it('resets the email+IP counter after a successful login', async () => {
+        mockPrisma.user.findUnique.mockResolvedValue(validUser);
+
+        await service.login('User@Test.com', 'password123', IP);
 
         expect(mockRedis.del).toHaveBeenCalledWith(
-          'auth:login-attempts:user@test.com',
+          `auth:login-attempts:user@test.com:${IP}`,
         );
       });
 
@@ -275,20 +317,10 @@ describe('AuthService', () => {
         mockPrisma.user.findUnique.mockResolvedValue(validUser);
 
         await expect(
-          service.login('user@test.com', 'wrong_password'),
+          service.login('user@test.com', 'wrong_password', IP),
         ).rejects.toThrow(UnauthorizedException);
 
         expect(mockRedis.del).not.toHaveBeenCalled();
-      });
-
-      it('fails closed when the counter transaction does not report a count', async () => {
-        mockRedisMulti.exec.mockResolvedValue(null);
-        mockPrisma.user.findUnique.mockResolvedValue(validUser);
-
-        await expect(
-          service.login('user@test.com', 'password123'),
-        ).rejects.toThrow();
-        expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
       });
     });
   });

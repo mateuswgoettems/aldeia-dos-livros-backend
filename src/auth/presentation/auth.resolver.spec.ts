@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthResolver } from './auth.resolver';
 import { GqlThrottlerGuard } from '../../common/guards/gql-throttler.guard';
+import { ConfigService } from '@nestjs/config';
 import { AuthService } from '../application/auth.service';
 
 const mockAuthService = {
@@ -17,6 +18,7 @@ describe('AuthResolver', () => {
       providers: [
         AuthResolver,
         { provide: AuthService, useValue: mockAuthService },
+        { provide: ConfigService, useValue: { get: jest.fn() } },
       ],
     })
       // The resolver is guarded by the throttler, which needs the whole
@@ -39,12 +41,16 @@ describe('AuthResolver', () => {
       };
       mockAuthService.login.mockResolvedValue(tokens);
 
-      const result = await resolver.login({
-        email: 'u@test.com',
-        password: 'pass',
-      });
+      const result = await resolver.login(
+        { email: 'u@test.com', password: 'pass' },
+        { headers: {}, ip: '203.0.113.7' },
+      );
 
-      expect(mockAuthService.login).toHaveBeenCalledWith('u@test.com', 'pass');
+      expect(mockAuthService.login).toHaveBeenCalledWith(
+        'u@test.com',
+        'pass',
+        '203.0.113.7',
+      );
       expect(result).toEqual(tokens);
     });
   });
