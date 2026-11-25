@@ -26,6 +26,12 @@ function gqlContext(req: Record<string, unknown>): ExecutionContext {
 }
 
 describe('GqlThrottlerGuard', () => {
+  it('skips non-GraphQL contexts such as /health', async () => {
+    const ctx = { getType: () => 'http' } as unknown as ExecutionContext;
+
+    await expect(guardWith()['shouldSkip'](ctx)).resolves.toBe(true);
+  });
+
   it('finds the request in the GraphQL context, where switchToHttp has none', () => {
     const res = { header: jest.fn() };
     const req = { headers: {}, ip: '198.51.100.4', res };

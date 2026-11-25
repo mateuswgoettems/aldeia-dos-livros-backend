@@ -1,6 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthResolver } from './auth.resolver';
-import { GqlThrottlerGuard } from '../../common/guards/gql-throttler.guard';
 import { ConfigService } from '@nestjs/config';
 import { AuthService } from '../application/auth.service';
 
@@ -20,13 +19,7 @@ describe('AuthResolver', () => {
         { provide: AuthService, useValue: mockAuthService },
         { provide: ConfigService, useValue: { get: jest.fn() } },
       ],
-    })
-      // The resolver is guarded by the throttler, which needs the whole
-      // ThrottlerModule to instantiate. What it decides is covered in
-      // gql-throttler.guard.spec.ts; here it just has to let calls through.
-      .overrideGuard(GqlThrottlerGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
+    }).compile();
 
     resolver = module.get<AuthResolver>(AuthResolver);
   });
