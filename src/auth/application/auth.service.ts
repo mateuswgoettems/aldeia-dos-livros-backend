@@ -107,7 +107,8 @@ export class AuthService {
     } catch (err) {
       const isUniqueCollision =
         err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === 'P2002';
+        err.code === 'P2002' &&
+        [err.meta?.target].flat().join(',').includes('matricula');
       if (!isUniqueCollision) throw err;
       user = await attempt();
     }
