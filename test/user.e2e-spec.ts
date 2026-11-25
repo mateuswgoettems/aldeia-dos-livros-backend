@@ -130,6 +130,39 @@ describe('User (e2e)', () => {
     expect(res.body.errors[0].message).toMatch(/already in use/i);
   });
 
+  it('anonymizes a removed user so CPF, email and username can be reused', async () => {
+    const created = await gqlRequest(
+      app.getHttpServer(),
+      createUserMutation,
+      { input: validInput },
+      operatorToken,
+    );
+    const id = created.body.data.createUser.id;
+
+    const removed = await gqlRequest(
+      app.getHttpServer(),
+      `mutation { removeUser(id: ${id}) }`,
+      undefined,
+      operatorToken,
+    );
+    expect(removed.body.errors).toBeUndefined();
+
+    const row = await prismaTest.user.findUniqueOrThrow({ where: { id } });
+    expect(row.deletedAt).not.toBeNull();
+    expect(row.cpf).toBe(`del-${id}`);
+    expect(row.email).toBe(`deleted-${id}@anonymized.invalid`);
+    expect(row.fullName).toBe('Removed user');
+
+    const again = await gqlRequest(
+      app.getHttpServer(),
+      createUserMutation,
+      { input: { ...validInput, matricula: 'U002' } },
+      operatorToken,
+    );
+    expect(again.body.errors).toBeUndefined();
+    expect(again.body.data.createUser.cpf).toBe(validInput.cpf);
+  });
+
   it('refuses to create a user without an operator token', async () => {
     const res = await gqlRequest(app.getHttpServer(), createUserMutation, {
       input: validInput,
