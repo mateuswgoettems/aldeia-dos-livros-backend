@@ -60,18 +60,18 @@ export class StorageService {
   }
 
   /**
-   * Whether something was actually uploaded to that key. The presigned URL
-   * is handed out before the file exists, so this is what tells a confirmed
-   * upload from an abandoned one.
+   * Size in bytes of what was uploaded to that key, or null when nothing was.
+   * The presigned URL is handed out before the file exists, so this tells a
+   * confirmed upload from an abandoned one, and lets the caller cap its size.
    */
-  async objectExists(key: string): Promise<boolean> {
+  async getObjectSize(key: string): Promise<number | null> {
     try {
-      await this.client.send(
+      const head = await this.client.send(
         new HeadObjectCommand({ Bucket: this.bucket, Key: key }),
       );
-      return true;
+      return head.ContentLength ?? 0;
     } catch {
-      return false;
+      return null;
     }
   }
 
