@@ -7,10 +7,12 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { assertStorageUrlsSecure } from '../common/config/storage-urls';
 
 @Injectable()
 export class StorageService {
   private readonly client: S3Client;
+  private readonly presignClient: S3Client;
   private readonly bucket: string;
   private readonly publicUrl: string;
 
@@ -20,14 +22,27 @@ export class StorageService {
       .getOrThrow<string>('S3_PUBLIC_URL')
       .replace(/\/$/, '');
 
-    this.client = new S3Client({
-      endpoint: config.get<string>('S3_ENDPOINT'),
+    const endpoint = config.get<string>('S3_ENDPOINT');
+    const presignEndpoint = config.get<string>('S3_PRESIGN_ENDPOINT');
+    assertStorageUrlsSecure({
+      publicUrl: this.publicUrl,
+      presignEndpoint: presignEndpoint ?? endpoint,
+      nodeEnv: config.get<string>('NODE_ENV'),
+    });
+
+    const options = {
       region: config.getOrThrow<string>('S3_REGION'),
       credentials: {
         accessKeyId: config.getOrThrow<string>('S3_ACCESS_KEY'),
         secretAccessKey: config.getOrThrow<string>('S3_SECRET_KEY'),
       },
       forcePathStyle: true,
+    };
+    this.client = new S3Client({ ...options, endpoint });
+    // Presigning is offline: this client only supplies the public host to sign.
+    this.presignClient = new S3Client({
+      ...options,
+      endpoint: presignEndpoint ?? endpoint,
     });
   }
 
@@ -41,7 +56,7 @@ export class StorageService {
       Key: key,
       ContentType: contentType,
     });
-    return getSignedUrl(this.client, command, { expiresIn });
+    return getSignedUrl(this.presignClient, command, { expiresIn });
   }
 
   /**
