@@ -12,6 +12,10 @@ import { ThrottlerStorageRedisService } from 'nestjs-throttler-storage-redis';
 import { trace, context } from '@opentelemetry/api';
 
 import { depthLimit, resolveMaxDepth } from './common/graphql/depth-limit.rule';
+import {
+  resolveMaxRootFields,
+  rootFieldLimit,
+} from './common/graphql/root-field-limit.rule';
 import { PrismaModule } from './infrastructure/database/prisma.module';
 import { RedisModule } from './infrastructure/cache/redis.module';
 import { RedisService } from './infrastructure/cache/redis.service';
@@ -83,6 +87,11 @@ import { StatsModule } from './stats/stats.module';
       // is 5 levels.
       validationRules: [
         depthLimit(resolveMaxDepth(process.env.GRAPHQL_MAX_DEPTH)),
+        // Depth says nothing about width: hundreds of aliases of one list
+        // query would exhaust the database pool.
+        rootFieldLimit(
+          resolveMaxRootFields(process.env.GRAPHQL_MAX_ROOT_FIELDS),
+        ),
       ],
       context: ({ req }: { req: Request }) => ({ req }),
       // Nest only maps 400/401/403/422 to GraphQL codes and reports any other
