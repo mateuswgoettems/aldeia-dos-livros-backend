@@ -218,4 +218,43 @@ describe('UserService', () => {
     expect(result.totalPages).toBe(5);
     expect(result.page).toBe(2);
   });
+
+  describe('findAll filter', () => {
+    beforeEach(() => {
+      mockPrisma.user.findMany = jest.fn().mockResolvedValue([]);
+      mockPrisma.user.count = jest.fn().mockResolvedValue(0);
+      mockPrisma.$transaction = jest
+        .fn()
+        .mockImplementation((ops: Promise<unknown>[]) => Promise.all(ops));
+    });
+
+    const wheres = () => [
+      mockPrisma.user.findMany.mock.calls[0][0].where,
+      mockPrisma.user.count.mock.calls[0][0].where,
+    ];
+
+    it('adds insensitive OR clauses for search', async () => {
+      await service.findAll(undefined, { search: ' maria ' });
+      const expected = {
+        deletedAt: null,
+        OR: ['fullName', 'email', 'username', 'cpf', 'matricula'].map((f) => ({
+          [f]: { contains: 'maria', mode: 'insensitive' },
+        })),
+      };
+      expect(wheres()).toEqual([expected, expected]);
+    });
+
+    it('filters by active', async () => {
+      await service.findAll(undefined, { active: true });
+      expect(wheres()).toEqual([
+        { deletedAt: null, active: true },
+        { deletedAt: null, active: true },
+      ]);
+    });
+
+    it('keeps the default where without filter', async () => {
+      await service.findAll();
+      expect(wheres()).toEqual([{ deletedAt: null }, { deletedAt: null }]);
+    });
+  });
 });
