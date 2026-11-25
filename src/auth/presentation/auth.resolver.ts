@@ -10,7 +10,6 @@ import { SignUpInput } from './graphql/sign-up.input';
 import { GqlAuthGuard } from '../../common/guards/gql-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { JwtPayload } from '../domain/auth-payload.interface';
-import { GqlThrottlerGuard } from '../../common/guards/gql-throttler.guard';
 import { resolveClientIp } from '../../common/security/client-ip';
 
 /**
@@ -27,7 +26,6 @@ const AUTH_THROTTLE = {
 // proxied by the frontend is counted by their own, never by the frontend's.
 // Password guessing is limited separately, per email and address and counting
 // only failures, in AuthService.
-@UseGuards(GqlThrottlerGuard)
 @Throttle({ default: AUTH_THROTTLE })
 export class AuthResolver {
   constructor(

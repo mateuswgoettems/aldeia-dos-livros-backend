@@ -1,4 +1,6 @@
 import { HttpStatus, Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { GqlThrottlerGuard } from './common/guards/gql-throttler.guard';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
@@ -113,13 +115,10 @@ import { StatsModule } from './stats/stats.module';
       },
     }),
 
-    // Configured, but NO GUARD IS REGISTERED, so none of this throttles
-    // anything today — see issue #68. That is a decision, not an oversight:
-    // behind the ingress and the Next.js route handlers the API sees the
-    // proxy's address, not the caller's (no `trust proxy` is set either), so
-    // a per-IP bucket would be one shared bucket for every visitor. Password
-    // guessing is limited per account in AuthService instead; limiting by
-    // address belongs at the edge until the real client IP reaches the app.
+    // GqlThrottlerGuard is global (APP_GUARD) and counts per root field, so
+    // each alias is one hit. Like before, it only limits when
+    // INTERNAL_PROXY_SECRET is set and a client IP can be attributed; without
+    // that every visitor behind the proxy would share one bucket.
     ThrottlerModule.forRootAsync({
       inject: [RedisService],
       useFactory: (redis: RedisService) => ({
@@ -161,5 +160,6 @@ import { StatsModule } from './stats/stats.module';
     HealthModule,
     StatsModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: GqlThrottlerGuard }],
 })
 export class AppModule {}
