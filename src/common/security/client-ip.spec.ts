@@ -99,20 +99,39 @@ describe('resolveClientIp', () => {
 });
 
 describe('resolveTrustProxyHops', () => {
-  it('trusts nothing by default', () => {
-    expect(resolveTrustProxyHops(undefined)).toBe(0);
-    expect(resolveTrustProxyHops('')).toBe(0);
+  it('trusts nothing by default outside production', () => {
+    expect(resolveTrustProxyHops(undefined, undefined)).toBe(0);
+    expect(resolveTrustProxyHops('', 'development')).toBe(0);
+  });
+
+  it.each([undefined, '', '  '])(
+    'requires an explicit value in production, got %p',
+    (value) => {
+      expect(() => resolveTrustProxyHops(value, 'production')).toThrow(
+        /TRUST_PROXY_HOPS/,
+      );
+    },
+  );
+
+  it('accepts an explicit value in production, including 0', () => {
+    expect(resolveTrustProxyHops('0', 'production')).toBe(0);
+    expect(resolveTrustProxyHops('1', 'production')).toBe(1);
   });
 
   it('reads the configured number of hops', () => {
-    expect(resolveTrustProxyHops('1')).toBe(1);
-    expect(resolveTrustProxyHops('2')).toBe(2);
+    expect(resolveTrustProxyHops('1', undefined)).toBe(1);
+    expect(resolveTrustProxyHops('2', undefined)).toBe(2);
   });
 
   it.each(['one', '-1', '1.5'])(
     'refuses to start on %p rather than guess',
     (value) => {
-      expect(() => resolveTrustProxyHops(value)).toThrow(/TRUST_PROXY_HOPS/);
+      expect(() => resolveTrustProxyHops(value, 'development')).toThrow(
+        /TRUST_PROXY_HOPS/,
+      );
+      expect(() => resolveTrustProxyHops(value, 'production')).toThrow(
+        /TRUST_PROXY_HOPS/,
+      );
     },
   );
 });
