@@ -43,7 +43,7 @@ const mockStorageService = {
   deleteObject: jest.fn(),
   extractKeyFromUrl: jest.fn(),
   buildPublicUrl: jest.fn(),
-  objectExists: jest.fn(),
+  getObjectSize: jest.fn(),
 };
 
 describe('PublicationService', () => {
@@ -413,7 +413,7 @@ describe('PublicationService', () => {
         coverUrl: 'https://cdn.test/covers/1-123.jpg',
       });
       givenCopies([]);
-      mockStorageService.objectExists.mockResolvedValue(true);
+      mockStorageService.getObjectSize.mockResolvedValue(1024);
       mockStorageService.buildPublicUrl.mockImplementation(
         (key: string) => `https://cdn.test/${key}`,
       );
@@ -450,12 +450,34 @@ describe('PublicationService', () => {
     );
 
     it('refuses a key nothing was uploaded to', async () => {
-      mockStorageService.objectExists.mockResolvedValue(false);
+      mockStorageService.getObjectSize.mockResolvedValue(null);
 
       await expect(
         service.setPublicationCover(1, 'covers/1-123.jpg'),
       ).rejects.toThrow(BadRequestException);
       expect(mockPrisma.publication.update).not.toHaveBeenCalled();
+    });
+
+    it('accepts a file of exactly 5 MB', async () => {
+      mockStorageService.getObjectSize.mockResolvedValue(5 * 1024 * 1024);
+
+      await service.setPublicationCover(1, 'covers/1-123.jpg');
+
+      expect(mockPrisma.publication.update).toHaveBeenCalled();
+    });
+
+    it('refuses and removes a file over 5 MB', async () => {
+      mockStorageService.getObjectSize.mockResolvedValue(5 * 1024 * 1024 + 1);
+      mockStorageService.deleteObject.mockResolvedValue(undefined);
+
+      await expect(
+        service.setPublicationCover(1, 'covers/1-123.jpg'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.publication.update).not.toHaveBeenCalled();
+      expect(mockStorageService.deleteObject).toHaveBeenCalledTimes(1);
+      expect(mockStorageService.deleteObject).toHaveBeenCalledWith(
+        'covers/1-123.jpg',
+      );
     });
 
     it('deletes the previous cover once the new one is in place', async () => {
