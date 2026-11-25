@@ -9,6 +9,7 @@ export class CreateCopyInput {
   publicationId: number;
 
   @Field(() => CopyStatus, { nullable: true })
+  @IsOptional()
   @IsEnum(CopyStatus)
   status?: CopyStatus;
 }
