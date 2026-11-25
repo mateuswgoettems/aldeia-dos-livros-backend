@@ -193,6 +193,21 @@ describe('UserService', () => {
       mockPrisma.loan.findFirst.mockResolvedValue(null);
       mockPrisma.user.update.mockResolvedValue({ id: 1 });
       expect(await service.remove(1)).toBe(true);
+      expect(mockPrisma.user.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: expect.objectContaining({
+          deletedAt: expect.any(Date),
+          cpf: 'del-1',
+          username: 'deleted_1',
+          email: 'deleted-1@anonymized.invalid',
+          fullName: 'Removed user',
+          active: false,
+          phone: null,
+          addressNumber: null,
+          recoverToken: null,
+          tokenVersion: { increment: 1 },
+        }),
+      });
     });
 
     it('blocks deletion when the user has an open loan', async () => {
