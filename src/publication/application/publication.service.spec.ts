@@ -12,7 +12,7 @@ const mockPrisma = {
     update: jest.fn(),
     count: jest.fn(),
   },
-  copy: { groupBy: jest.fn() },
+  copy: { groupBy: jest.fn(), updateMany: jest.fn(), count: jest.fn() },
   $transaction: jest.fn(),
 };
 
@@ -254,10 +254,36 @@ describe('PublicationService', () => {
     ).resolves.toBeDefined();
   });
 
-  it('remove soft-deletes the record', async () => {
-    mockPrisma.publication.findFirst.mockResolvedValue(mockPublication);
-    mockPrisma.publication.update.mockResolvedValue(mockPublication);
-    expect(await service.remove(1)).toBe(true);
+  describe('remove', () => {
+    beforeEach(() => {
+      mockPrisma.publication.findFirst.mockResolvedValue(mockPublication);
+      mockPrisma.$transaction.mockImplementation(
+        (fn: (tx: typeof mockPrisma) => Promise<unknown>) => fn(mockPrisma),
+      );
+    });
+
+    it('soft-deletes the record and its copies with the same timestamp', async () => {
+      mockPrisma.copy.updateMany.mockResolvedValue({ count: 2 });
+      mockPrisma.copy.count.mockResolvedValue(0);
+      mockPrisma.publication.update.mockResolvedValue(mockPublication);
+
+      expect(await service.remove(1)).toBe(true);
+
+      const copyDate = mockPrisma.copy.updateMany.mock.calls[0][0].data
+        .deletedAt as Date;
+      expect(mockPrisma.publication.update).toHaveBeenCalledWith({
+        where: { id: 1 },
+        data: { deletedAt: copyDate },
+      });
+    });
+
+    it('rejects when a copy is on loan and leaves the publication alone', async () => {
+      mockPrisma.copy.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.copy.count.mockResolvedValue(1);
+
+      await expect(service.remove(1)).rejects.toThrow(BadRequestException);
+      expect(mockPrisma.publication.update).not.toHaveBeenCalled();
+    });
   });
 
   describe('generateCoverUploadUrl', () => {
