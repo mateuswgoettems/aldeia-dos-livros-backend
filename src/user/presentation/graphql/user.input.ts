@@ -100,3 +100,16 @@ export class UpdateUserInput extends PartialType(CreateUserInput) {
   @IsBoolean()
   active?: boolean;
 }
+
+@InputType()
+export class UserFilterInput {
+  @Field({ nullable: true })
+  @IsOptional()
+  @MaxLength(100)
+  search?: string;
+
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
