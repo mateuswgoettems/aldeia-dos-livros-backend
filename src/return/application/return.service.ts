@@ -72,8 +72,10 @@ export class ReturnService {
           },
           include: { operator: true, loan: true },
         }),
-        this.prisma.copy.update({
-          where: { id: loan.copyId },
+        // Only BORROWED goes back to AVAILABLE: a copy marked DAMAGED or
+        // MAINTENANCE must not return to circulation.
+        this.prisma.copy.updateMany({
+          where: { id: loan.copyId, status: CopyStatus.BORROWED },
           data: { status: CopyStatus.AVAILABLE },
         }),
       ]);
