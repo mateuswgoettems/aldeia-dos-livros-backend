@@ -13,7 +13,7 @@ GraphQL API for a community library: the catalog, its physical copies, the reade
 | API | GraphQL (Apollo Server 4, code-first) |
 | Data | PostgreSQL 17 with Prisma 5 |
 | Cache and auth state | Redis 7 |
-| Files | Any S3-compatible store (SeaweedFS locally and in the demo) |
+| Files | Any S3-compatible store (SeaweedFS locally) |
 | Observability | OpenTelemetry traces (OTLP), Pino logs, Apollo Studio usage reporting |
 | Tests | Jest: unit tests and end-to-end tests against real Postgres and Redis |
 
@@ -124,13 +124,13 @@ GitHub Actions on every pull request:
 - **Coverage report.**
 - **Schema:**
   - type-checks and builds the app, then emits the schema from the compiled code, so it matches what the server serves;
-  - each branch has its own Apollo Studio variant: `dev` → `@dev`, `main` → `@demo` (the demo runs `main` and reports its traffic there);
+  - each branch has its own Apollo Studio variant: `dev` → `@dev`, `main` → `@demo`, the variant that receives real traffic;
   - on pull requests, runs `rover graph check` against the variant of the base branch, so a change that would break operations clients actually send fails the PR;
   - on merges, publishes to that variant. After publishing `@dev`, it asks the frontend repo to open a PR with the new schema and regenerated types.
 
 ## Deployment
 
-[`docker/Dockerfile`](docker/Dockerfile) builds a production image that runs as a non-root user. Run `prisma migrate deploy` before starting it. The demo runs on a single VM: Docker Compose behind nginx, with the API, Postgres, Redis and SeaweedFS each in their own container.
+[`docker/Dockerfile`](docker/Dockerfile) builds a production image that runs as a non-root user. Run `prisma migrate deploy` before starting it.
 
 ## Project layout
 
