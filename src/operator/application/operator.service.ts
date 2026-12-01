@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import * as bcrypt from 'bcrypt';
+import { hash } from '@node-rs/bcrypt';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/database/prisma.service';
 import {
@@ -40,9 +40,10 @@ export class OperatorService {
       },
     });
     if (exists) throw new ConflictException('Email or username already in use');
+    await this.assertEmailFreeOfUsers(data.email);
 
-    const salt = await bcrypt.genSalt();
-    const passwordHash = await bcrypt.hash(password, salt);
+    const passwordHash = await hash(password, 10);
+    const salt = passwordHash.substring(0, 29);
 
     return this.prisma.operator.create({
       data: { ...data, passwordHash, salt },
@@ -53,14 +54,33 @@ export class OperatorService {
     await this.findOne(id);
     const { password, ...data } = input;
 
+    if (data.email) {
+      await this.assertEmailFreeOfUsers(data.email);
+      const taken = await this.prisma.operator.findFirst({
+        where: { email: data.email, deletedAt: null, id: { not: id } },
+      });
+      if (taken)
+        throw new ConflictException('Email or username already in use');
+    }
+
     const updateData: Prisma.OperatorUpdateInput = { ...data };
     if (password) {
-      const salt = await bcrypt.genSalt();
-      updateData.passwordHash = await bcrypt.hash(password, salt);
-      updateData.salt = salt;
+      const passwordHash = await hash(password, 10);
+      updateData.passwordHash = passwordHash;
+      updateData.salt = passwordHash.substring(0, 29);
+      // Same rule as for users: a reset password revokes the sessions the old
+      // one opened.
+      updateData.tokenVersion = { increment: 1 };
     }
 
     return this.prisma.operator.update({ where: { id }, data: updateData });
+  }
+
+  private async assertEmailFreeOfUsers(email: string) {
+    const user = await this.prisma.user.findFirst({
+      where: { email, deletedAt: null },
+    });
+    if (user) throw new ConflictException('Email or username already in use');
   }
 
   async remove(id: number) {

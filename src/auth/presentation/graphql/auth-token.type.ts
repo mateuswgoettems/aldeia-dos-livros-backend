@@ -13,4 +13,7 @@ export class AuthToken {
 
   @Field()
   role: string;
+
+  @Field()
+  mustChangePassword: boolean;
 }

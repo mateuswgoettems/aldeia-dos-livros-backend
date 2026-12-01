@@ -1,4 +1,4 @@
-name: Dev Build
+name: Dev
 
 on:
   push:
@@ -6,18 +6,123 @@ on:
       - dev
 
 env:
-  ECR_ROLE_TO_ASSUME_ARN: ${{ secrets.ECR_ROLE_TO_ASSUME_ARN }}
   AWS_REGION: ${{ secrets.AWS_REGION }}
   APP_NAMESPACE: aldeia-dos-livros
   CONTAINER_PORT: 3000
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    name: Lint Check
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Run ESLint
+        run: yarn lint:check
+
+  unit-tests:
+    runs-on: ubuntu-latest
+    name: Unit Tests
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Run unit tests
+        run: yarn test
+
+  e2e-tests:
+    runs-on: ubuntu-latest
+    name: E2E Tests
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nestjs
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: aldeia_dos_livros_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install dependencies
+        run: yarn install
+
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Create .env.test
+        run: cp .env.test.example .env.test
+
+      - name: Apply migrations to test database
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://nestjs:secret@localhost:5432/aldeia_dos_livros_test
+          DIRECT_URL: postgresql://nestjs:secret@localhost:5432/aldeia_dos_livros_test
+
+      - name: Run E2E tests
+        run: yarn test:e2e
+
   build-amd64:
-    runs-on: [self-hosted, system]
+    runs-on: ubuntu-latest
+    needs: [lint, unit-tests, e2e-tests]
     name: Build amd64
     outputs:
       short-sha: ${{ steps.short-sha.outputs.sha }}
@@ -38,8 +143,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.ECR_ROLE_TO_ASSUME_ARN }}
-          role-session-name: GitHub_to_AWS_via_FederatedOIDC
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Extract info
@@ -50,7 +155,7 @@ jobs:
       - name: Set ECR repository name
         id: ecr-repo
         run: |
-          ECR_REPO="dev-${{ env.APP_NAMESPACE }}-${{ env.APP_NAME }}"
+          ECR_REPO="dev-${{ env.APP_NAME }}"
           echo "ECR_REPOSITORY_NAME=$ECR_REPO" >> $GITHUB_ENV
           echo "name=$ECR_REPO" >> $GITHUB_OUTPUT
 
@@ -75,7 +180,8 @@ jobs:
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.ECR_REPOSITORY_NAME }}:cache-amd64,mode=max
 
   build-arm64:
-    runs-on: [self-hosted, arm64]
+    runs-on: ubuntu-24.04-arm
+    needs: [lint, unit-tests, e2e-tests]
     name: Build arm64
     outputs:
       short-sha: ${{ steps.short-sha.outputs.sha }}
@@ -94,8 +200,8 @@ jobs:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.ECR_ROLE_TO_ASSUME_ARN }}
-          role-session-name: GitHub_to_AWS_via_FederatedOIDC
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Extract info
@@ -105,7 +211,7 @@ jobs:
 
       - name: Set ECR repository name
         run: |
-          echo "ECR_REPOSITORY_NAME=dev-${{ env.APP_NAMESPACE }}-${{ env.APP_NAME }}" >> $GITHUB_ENV
+          echo "ECR_REPOSITORY_NAME=dev-${{ env.APP_NAME }}" >> $GITHUB_ENV
 
       - name: Login to Amazon ECR
         id: login-ecr
@@ -128,15 +234,15 @@ jobs:
           cache-to: type=registry,ref=${{ env.REGISTRY }}/${{ env.ECR_REPOSITORY_NAME }}:cache-arm64,mode=max
 
   merge-manifest:
-    runs-on: [self-hosted, system]
+    runs-on: ubuntu-latest
     needs: [build-amd64, build-arm64]
     name: Merge Multi-Arch Manifest
     steps:
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.ECR_ROLE_TO_ASSUME_ARN }}
-          role-session-name: GitHub_to_AWS_via_FederatedOIDC
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Login to Amazon ECR
@@ -149,6 +255,9 @@ jobs:
           echo "ECR_REPOSITORY_NAME=${{ needs.build-amd64.outputs.ecr-repo }}" >> $GITHUB_ENV
           echo "SHORT_SHA=${{ needs.build-amd64.outputs.short-sha }}" >> $GITHUB_ENV
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Create and push multi-arch manifest
         run: |
           docker buildx imagetools create \
@@ -158,7 +267,7 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.ECR_REPOSITORY_NAME }}:dev-${{ env.SHORT_SHA }}-arm64
 
   update-helm-dev:
-    runs-on: [self-hosted, system]
+    runs-on: ubuntu-latest
     needs: [merge-manifest, build-amd64]
     name: Update Helm Values (Dev)
     steps:
@@ -169,18 +278,19 @@ jobs:
         run: |
           echo "ENVIRONMENT=dev" >> $GITHUB_ENV
           echo "APP_NAME=$(cat package.json | jq -r .name)" >> $GITHUB_ENV
+          echo "CHART_NAME=api" >> $GITHUB_ENV
           echo "COMMIT_MSG=$(git log -1 --format=%s)" >> $GITHUB_ENV
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.ECR_ROLE_TO_ASSUME_ARN }}
-          role-session-name: GitHub_to_AWS_via_FederatedOIDC
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ secrets.AWS_REGION }}
 
       - name: Set ECR repository name
         run: |
-          echo "ECR_REPOSITORY_NAME=dev-${{ env.APP_NAMESPACE }}-${{ env.APP_NAME }}" >> $GITHUB_ENV
+          echo "ECR_REPOSITORY_NAME=dev-${{ env.APP_NAME }}" >> $GITHUB_ENV
 
       - name: Login to Amazon ECR
         id: login-ecr
@@ -216,17 +326,17 @@ jobs:
       - name: Update image repository
         uses: mikefarah/yq@v4.44.3
         with:
-          cmd: yq -i '.image.repository = env(REPOSITORY_URI)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.APP_NAME }}/values.yaml
+          cmd: yq -i '.image.repository = env(REPOSITORY_URI)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.CHART_NAME }}/values.yaml
 
       - name: Update image tag
         uses: mikefarah/yq@v4.44.3
         with:
-          cmd: yq -i '.image.tag = "dev-${{ needs.build-amd64.outputs.short-sha }}"' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.APP_NAME }}/values.yaml
+          cmd: yq -i '.image.tag = "dev-${{ needs.build-amd64.outputs.short-sha }}"' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.CHART_NAME }}/values.yaml
 
       - name: Update service port
         uses: mikefarah/yq@v4.44.3
         with:
-          cmd: yq -i '.service.port = env(CONTAINER_PORT)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.APP_NAME }}/values.yaml
+          cmd: yq -i '.service.port = env(CONTAINER_PORT)' apps/${{ env.APP_NAMESPACE }}/charts/${{ env.CHART_NAME }}/values.yaml
 
       - name: Commit and push
         uses: EndBug/add-and-commit@v9.1.3

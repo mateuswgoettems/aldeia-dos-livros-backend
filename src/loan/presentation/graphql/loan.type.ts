@@ -14,6 +14,9 @@ export class LoanObject {
   @Field()
   expectedReturnDate: Date;
 
+  @Field({ nullable: true })
+  returnDate?: Date;
+
   @Field(() => Int)
   operatorId: number;
 
@@ -32,9 +35,27 @@ export class LoanObject {
   @Field(() => UserObject, { nullable: true })
   user?: UserObject;
 
+  @Field(() => Boolean)
+  isOverdue: boolean;
+
   @Field()
   createdAt: Date;
 
   @Field()
   updatedAt: Date;
+}
+
+@ObjectType()
+export class PaginatedLoansObject {
+  @Field(() => [LoanObject])
+  items: LoanObject[];
+
+  @Field(() => Int)
+  total: number;
+
+  @Field(() => Int)
+  page: number;
+
+  @Field(() => Int)
+  totalPages: number;
 }

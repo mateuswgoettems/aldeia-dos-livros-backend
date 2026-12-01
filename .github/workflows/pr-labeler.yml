@@ -11,9 +11,9 @@ permissions:
 
 jobs:
   label:
-    runs-on: [self-hosted, system]
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Auto Label PR
@@ -63,22 +63,15 @@ jobs:
             if (changedFiles.some(f => f.includes('Dockerfile') || f.includes('docker-compose'))) {
               allLabels.add('docker');
             }
-
-            const isKubernetesFile = (filePath) => {
-              const lowerPath = filePath.toLowerCase();
-              if (!lowerPath.endsWith('.yaml') && !lowerPath.endsWith('.yml')) return false;
-              const kubernetesDirs = ['k8s/', 'kubernetes/', 'manifests/', 'helm/', 'charts/', 'templates/'];
-              if (kubernetesDirs.some(dir => lowerPath.includes(dir))) return true;
-              const fileName = lowerPath.split('/').pop() || '';
-              const kubernetesKeywords = ['deployment','service','configmap','secret','ingress','statefulset','daemonset','job','cronjob','pod','pv','pvc'];
-              return kubernetesKeywords.some(keyword => fileName.includes(keyword));
-            };
-
-            if (changedFiles.some(isKubernetesFile)) allLabels.add('kubernetes');
-            if (changedFiles.some(f => f.includes('package.json') || f.includes('yarn.lock') || f.includes('package-lock.json'))) {
+            if (changedFiles.some(f => f.includes('prisma/'))) {
+              allLabels.add('database');
+            }
+            if (changedFiles.some(f => f.includes('package.json') || f.includes('yarn.lock'))) {
               allLabels.add('dependencies');
             }
-            if (changedFiles.some(f => f.includes('.github/workflows'))) allLabels.add('ci-cd');
+            if (changedFiles.some(f => f.includes('.github/workflows'))) {
+              allLabels.add('ci-cd');
+            }
 
             const { data: commits } = await github.rest.pulls.listCommits({
               owner: context.repo.owner,
@@ -87,22 +80,21 @@ jobs:
             });
 
             const conventionalTypes = {
-              'feat': ['enhancement', 'feature'],
-              'fix': ['bug', 'bugfix'],
-              'docs': ['documentation'],
-              'style': ['code-style'],
+              'feat':     ['enhancement', 'feature'],
+              'fix':      ['bug', 'bugfix'],
+              'docs':     ['documentation'],
+              'style':    ['code-style'],
               'refactor': ['refactoring'],
-              'perf': ['performance'],
-              'test': ['testing'],
-              'chore': ['chore'],
-              'ci': ['ci-cd'],
-              'build': ['build'],
-              'revert': ['revert']
+              'perf':     ['performance'],
+              'test':     ['testing'],
+              'chore':    ['chore'],
+              'ci':       ['ci-cd'],
+              'build':    ['build'],
+              'revert':   ['revert']
             };
 
             for (const commit of commits) {
-              const message = commit.commit.message;
-              const match = message.match(/^(\w+)(\(.+\))?:/);
+              const match = commit.commit.message.match(/^(\w+)(\(.+\))?:/);
               if (match) {
                 const type = match[1].toLowerCase();
                 if (conventionalTypes[type]) {
@@ -111,15 +103,15 @@ jobs:
               }
             }
 
-            const additions = context.payload.pull_request.additions;
-            const deletions = context.payload.pull_request.deletions;
-            const totalChanges = additions + deletions;
+            const totalChanges =
+              context.payload.pull_request.additions +
+              context.payload.pull_request.deletions;
 
-            if (totalChanges < 50) allLabels.add('tiny-change');
-            else if (totalChanges < 200) allLabels.add('small-change');
-            else if (totalChanges < 500) allLabels.add('medium-change');
+            if (totalChanges < 50)        allLabels.add('tiny-change');
+            else if (totalChanges < 200)  allLabels.add('small-change');
+            else if (totalChanges < 500)  allLabels.add('medium-change');
             else if (totalChanges < 1000) allLabels.add('large-change');
-            else allLabels.add('huge-change');
+            else                          allLabels.add('huge-change');
 
             const labelsArray = Array.from(allLabels);
             if (labelsArray.length > 0) {
@@ -128,9 +120,9 @@ jobs:
                   owner: context.repo.owner,
                   repo: context.repo.repo,
                   issue_number: context.payload.pull_request.number,
-                  labels: labelsArray
+                  labels: labelsArray,
                 });
               } catch (error) {
-                console.error('Error adding labels:', error.message);
+                core.warning(`Failed to add labels: ${error.message}`);
               }
             }

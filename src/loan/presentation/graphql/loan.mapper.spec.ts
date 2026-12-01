@@ -1,4 +1,11 @@
-import { Copy, CopyStatus, Operator, User, UserRole } from '@prisma/client';
+import {
+  Copy,
+  CopyStatus,
+  Operator,
+  Return,
+  User,
+  UserRole,
+} from '@prisma/client';
 import { toLoanObject, LoanWithRelations } from './loan.mapper';
 
 describe('toLoanObject', () => {
@@ -11,6 +18,7 @@ describe('toLoanObject', () => {
     fullName: 'Grace Hopper',
     passwordHash: 'hashed',
     salt: 'salt',
+    tokenVersion: 0,
     confirmationToken: null,
     recoverToken: null,
     createdAt: now,
@@ -29,6 +37,8 @@ describe('toLoanObject', () => {
     passwordHash: 'hashed',
     salt: 'salt',
     role: UserRole.STUDENT,
+    mustChangePassword: false,
+    tokenVersion: 0,
     profession: null,
     gender: null,
     streetAddress: null,
@@ -45,6 +55,7 @@ describe('toLoanObject', () => {
 
   const copy: Copy = {
     id: 3,
+    code: '00003',
     status: CopyStatus.BORROWED,
     publicationId: 4,
     createdAt: now,
@@ -85,6 +96,29 @@ describe('toLoanObject', () => {
     expect(result.operator).not.toHaveProperty('salt');
   });
 
+  it('exposes returnDate when the return relation is included', () => {
+    const returnEntity: Return = {
+      id: 7,
+      returnDate: new Date('2026-01-05T00:00:00.000Z'),
+      returnTime: new Date('2026-01-05T14:30:00.000Z'),
+      loanId: 99,
+      operatorId: 1,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    };
+
+    const result = toLoanObject({ ...base, return: returnEntity });
+
+    expect(result.returnDate).toEqual(new Date('2026-01-05T00:00:00.000Z'));
+  });
+
+  it('leaves returnDate undefined for loans not yet returned', () => {
+    const result = toLoanObject(base);
+
+    expect(result.returnDate).toBeUndefined();
+  });
+
   it('handles a loan queried without included relations', () => {
     const result = toLoanObject({
       ...base,
@@ -96,5 +130,38 @@ describe('toLoanObject', () => {
     expect(result.operator).toBeUndefined();
     expect(result.copy).toBeUndefined();
     expect(result.user).toBeUndefined();
+  });
+
+  describe('isOverdue (library timezone)', () => {
+    const due = new Date('2026-11-25T00:00:00Z');
+    afterEach(() => jest.useRealTimers());
+
+    it.each([
+      ['2026-11-25T00:30:00Z', false], // 24/11 21:30 BRT
+      ['2026-11-26T02:00:00Z', false], // 25/11 23:00 BRT, still the due day
+      ['2026-11-26T03:00:00Z', true], // 26/11 00:00 BRT
+    ])('at %s isOverdue is %s', (instant, expected) => {
+      jest.useFakeTimers().setSystemTime(new Date(instant));
+      expect(toLoanObject({ ...base, expectedReturnDate: due }).isOverdue).toBe(
+        expected,
+      );
+    });
+
+    it('never flags a returned loan', () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-12-30T12:00:00Z'));
+      const returned = {
+        id: 1,
+        loanId: base.id,
+        returnDate: now,
+        operatorId: 1,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      } as unknown as Return;
+      expect(
+        toLoanObject({ ...base, expectedReturnDate: due, return: returned })
+          .isOverdue,
+      ).toBe(false);
+    });
   });
 });

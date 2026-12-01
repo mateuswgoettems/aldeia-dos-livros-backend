@@ -54,6 +54,11 @@ export class CreateUserInput {
 
   @Field({ nullable: true })
   @IsOptional()
+  @IsBoolean()
+  mustChangePassword?: boolean;
+
+  @Field({ nullable: true })
+  @IsOptional()
   @MaxLength(50)
   profession?: string;
 
@@ -90,6 +95,19 @@ export class CreateUserInput {
 
 @InputType()
 export class UpdateUserInput extends PartialType(CreateUserInput) {
+  @Field({ nullable: true })
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+}
+
+@InputType()
+export class UserFilterInput {
+  @Field({ nullable: true })
+  @IsOptional()
+  @MaxLength(100)
+  search?: string;
+
   @Field({ nullable: true })
   @IsOptional()
   @IsBoolean()
