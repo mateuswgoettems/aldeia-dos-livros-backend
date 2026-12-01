@@ -34,6 +34,19 @@ describe('StorageService.generatePresignedPutUrl', () => {
     expect(new URL(url).origin).toBe('http://minio.internal:9000');
   });
 
+  // SDK v3 would otherwise sign the CRC32 of an empty body into the URL, and
+  // the store rejects the real upload with BadDigest.
+  it('signs no body checksum into the URL', async () => {
+    const url = await build().generatePresignedPutUrl(
+      'covers/x.jpg',
+      'image/jpeg',
+    );
+    const params = [...new URL(url).searchParams.keys()].map((k) =>
+      k.toLowerCase(),
+    );
+    expect(params.filter((k) => k.includes('checksum'))).toEqual([]);
+  });
+
   it('fails to boot in production with an http public URL', () => {
     expect(() => build({ NODE_ENV: 'production' })).toThrow('S3_PUBLIC_URL');
   });
