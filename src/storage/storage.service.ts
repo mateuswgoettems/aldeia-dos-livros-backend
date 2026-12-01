@@ -37,6 +37,11 @@ export class StorageService {
         secretAccessKey: config.getOrThrow<string>('S3_SECRET_KEY'),
       },
       forcePathStyle: true,
+      // By default SDK v3 signs a CRC32 of the (still empty) body into
+      // presigned URLs, and the store then rejects the real upload with
+      // BadDigest. Checksums only where an operation requires one.
+      requestChecksumCalculation: 'WHEN_REQUIRED' as const,
+      responseChecksumValidation: 'WHEN_REQUIRED' as const,
     };
     this.client = new S3Client({ ...options, endpoint });
     // Presigning is offline: this client only supplies the public host to sign.
