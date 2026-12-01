@@ -3,6 +3,11 @@ name: Schema
 # Complements pr-validation.yaml (lint/unit/e2e). This workflow owns the
 # GraphQL schema contract: type-check + build, committed-schema freshness,
 # and the GraphOS registry (check on PRs, publish on merges to dev).
+#
+# The two use different variants on purpose: @dev holds the schema of the dev
+# branch, while @demo is reported by the running demo server and is the one
+# that receives real traffic. Checking against @demo means operation checks
+# compare a PR with the operations clients actually send.
 
 on:
   pull_request:
@@ -12,6 +17,7 @@ on:
 
 env:
   APOLLO_GRAPH_REF: ${{ vars.APOLLO_GRAPH_REF || 'aldeia-dos-livros@dev' }}
+  APOLLO_CHECK_GRAPH_REF: ${{ vars.APOLLO_CHECK_GRAPH_REF || 'aldeia-dos-livros@demo' }}
 
 jobs:
   schema:
@@ -59,7 +65,7 @@ jobs:
             echo '::warning::APOLLO_KEY secret not set — skipping GraphOS schema check.'
             exit 0
           fi
-          rover graph check "$APOLLO_GRAPH_REF" --schema src/schema.gql
+          rover graph check "$APOLLO_CHECK_GRAPH_REF" --schema src/schema.gql
 
       - name: Publish schema to GraphOS (dev)
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
