@@ -1,21 +1,24 @@
 name: Schema
 
 # Complements pr-validation.yaml (lint/unit/e2e). This workflow owns the
-# GraphQL schema contract: type-check + build, committed-schema freshness,
-# and the GraphOS registry (check on PRs, publish on merges to dev).
+# GraphQL schema contract with GraphOS. Each branch maps to a variant:
 #
-# Both go to @demo: it is the variant the demo server reports usage to, so
-# operation checks compare a PR with the operations clients actually send,
-# and they are based on the schema published there.
+#   dev  -> aldeia-dos-livros@dev   (what the frontend's dev branch builds against)
+#   main -> aldeia-dos-livros@demo  (what the demo server runs and reports usage to)
+#
+# PRs are checked against the variant of their base branch; merges publish to
+# it. A merge to dev also asks the frontend to open a PR with the new schema
+# and regenerated types (frontend .github/workflows/schema-sync.yml).
 
 on:
   pull_request:
     branches: [dev, main]
   push:
-    branches: [dev]
+    branches: [dev, main]
 
 env:
-  APOLLO_GRAPH_REF: ${{ vars.APOLLO_GRAPH_REF || 'aldeia-dos-livros@demo' }}
+  APOLLO_GRAPH_ID: ${{ vars.APOLLO_GRAPH_ID || 'aldeia-dos-livros' }}
+  FRONTEND_REPO: ${{ vars.FRONTEND_REPO || 'mateuswgoettems/aldeia-dos-livros-frontend' }}
 
 jobs:
   schema:
@@ -39,16 +42,26 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit -p tsconfig.build.json
 
-      - name: Build
-        run: yarn build
+      # Builds, then prints the schema from the compiled app, so it matches
+      # what the server serves (CLI plugin descriptions included).
+      - name: Build and emit schema
+        run: yarn schema:emit
 
-      - name: Schema freshness check
+      - name: Resolve GraphOS variant
+        env:
+          BRANCH: ${{ github.base_ref || github.ref_name }}
         run: |
-          yarn schema:emit
-          git diff --exit-code src/schema.gql || {
-            echo '::error::src/schema.gql is stale. Run `yarn schema:emit` and commit the result.'
-            exit 1
-          }
+          case "$BRANCH" in
+            main) variant=demo ;;
+            dev)  variant=dev ;;
+            *)    echo "::error::No GraphOS variant for branch $BRANCH"; exit 1 ;;
+          esac
+          echo "APOLLO_GRAPH_REF=$APOLLO_GRAPH_ID@$variant" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schema
+          path: src/schema.gql
 
       # Pinned by commit SHA (rover-v0.40.0) rather than the tag, per
       # supply-chain best practice for third-party actions.
@@ -65,8 +78,8 @@ jobs:
           fi
           rover graph check "$APOLLO_GRAPH_REF" --schema src/schema.gql
 
-      - name: Publish schema to GraphOS (merges to dev)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+      - name: Publish schema to GraphOS (merges)
+        if: github.event_name == 'push'
         env:
           APOLLO_KEY: ${{ secrets.APOLLO_KEY }}
         run: |
@@ -75,3 +88,20 @@ jobs:
             exit 0
           fi
           rover graph publish "$APOLLO_GRAPH_REF" --schema src/schema.gql
+
+      # The frontend workflow fetches @dev itself, so this only carries the
+      # commit for traceability. Needs a token: events sent with GITHUB_TOKEN
+      # can't reach another repository.
+      - name: Ask the frontend to sync the schema (merges to dev)
+        if: github.event_name == 'push' && github.ref_name == 'dev'
+        env:
+          GH_TOKEN: ${{ secrets.FRONTEND_SYNC_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo '::warning::FRONTEND_SYNC_TOKEN secret not set — skipping frontend schema sync.'
+            exit 0
+          fi
+          gh api "repos/$FRONTEND_REPO/dispatches" \
+            -f event_type=backend-schema-published \
+            -f "client_payload[sha]=$GITHUB_SHA" \
+            -f "client_payload[variant]=$APOLLO_GRAPH_REF"
