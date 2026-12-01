@@ -13,8 +13,16 @@ name: Schema
 on:
   pull_request:
     branches: [dev, main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
   push:
     branches: [dev, main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE'
 
 env:
   APOLLO_GRAPH_ID: ${{ vars.APOLLO_GRAPH_ID || 'aldeia-dos-livros' }}
