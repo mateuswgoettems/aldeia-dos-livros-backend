@@ -103,7 +103,7 @@ Every variable is documented in [`.env.example`](.env.example). The app refuses 
 | `yarn test:cov` | Unit tests with coverage |
 | `yarn lint` / `yarn lint:check` | ESLint, fixing or failing on warnings |
 | `yarn seed` | Operator, publication types and optionally sample data |
-| `yarn schema:emit` | Write the GraphQL schema to `src/schema.gql` |
+| `yarn schema:emit` | Build, then write the GraphQL schema to `src/schema.gql` |
 
 ### End-to-end tests
 
@@ -123,9 +123,10 @@ GitHub Actions on every pull request:
 - **Lint, unit and end-to-end tests:** the end-to-end tests run against Postgres and Redis service containers.
 - **Coverage report.**
 - **Schema:**
-  - type-checks and builds the app, then emits the schema;
-  - runs `rover graph check` against the Apollo Studio variant that receives real traffic, so a change that would break operations clients actually send fails the PR;
-  - on merges to `dev`, publishes the schema to that variant.
+  - type-checks and builds the app, then emits the schema from the compiled code, so it matches what the server serves;
+  - each branch has its own Apollo Studio variant: `dev` → `@dev`, `main` → `@demo` (the demo runs `main` and reports its traffic there);
+  - on pull requests, runs `rover graph check` against the variant of the base branch, so a change that would break operations clients actually send fails the PR;
+  - on merges, publishes to that variant. After publishing `@dev`, it asks the frontend repo to open a PR with the new schema and regenerated types.
 
 ## Deployment
 
