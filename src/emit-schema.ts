@@ -1,8 +1,11 @@
 /**
  * Emits src/schema.gql without booting the HTTP server or touching the
- * database — byte-identical to what GraphQLModule writes on boot
- * (autoSchemaFile + sortSchema). Used by CI to guarantee the committed
- * schema is always current and to publish it to GraphOS.
+ * database, for CI to check and publish to GraphOS.
+ *
+ * Runs from dist (`yarn schema:emit` builds first): the @nestjs/graphql CLI
+ * plugin (introspectComments) only applies under `nest build`, so emitting
+ * from the TypeScript sources would drop the descriptions it derives from
+ * comments and diverge from the schema the server actually serves.
  */
 import { NestFactory } from '@nestjs/core';
 import {
@@ -12,16 +15,16 @@ import {
 import { lexicographicSortSchema, printSchema } from 'graphql';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { AuthResolver } from '../src/auth/presentation/auth.resolver';
-import { AuthorResolver } from '../src/author/presentation/author.resolver';
-import { CopyResolver } from '../src/copy/presentation/copy.resolver';
-import { LoanResolver } from '../src/loan/presentation/loan.resolver';
-import { OperatorResolver } from '../src/operator/presentation/operator.resolver';
-import { PublicationTypeResolver } from '../src/publication-type/presentation/publication-type.resolver';
-import { PublicationResolver } from '../src/publication/presentation/publication.resolver';
-import { ReturnResolver } from '../src/return/presentation/return.resolver';
-import { StatsResolver } from '../src/stats/presentation/stats.resolver';
-import { UserResolver } from '../src/user/presentation/user.resolver';
+import { AuthResolver } from './auth/presentation/auth.resolver';
+import { AuthorResolver } from './author/presentation/author.resolver';
+import { CopyResolver } from './copy/presentation/copy.resolver';
+import { LoanResolver } from './loan/presentation/loan.resolver';
+import { OperatorResolver } from './operator/presentation/operator.resolver';
+import { PublicationTypeResolver } from './publication-type/presentation/publication-type.resolver';
+import { PublicationResolver } from './publication/presentation/publication.resolver';
+import { ReturnResolver } from './return/presentation/return.resolver';
+import { StatsResolver } from './stats/presentation/stats.resolver';
+import { UserResolver } from './user/presentation/user.resolver';
 
 const GENERATED_BANNER = `# ------------------------------------------------------
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
