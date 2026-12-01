@@ -2,6 +2,8 @@
 
 GraphQL API for a community library: the catalog, its physical copies, the readers, and the loans and returns between them. Operators run the library from a back office; readers sign up, browse the catalog and follow their own loans.
 
+> **Demo project.** Aldeia dos Livros is a fictional library, made up to showcase this system. The name, readers and loans are invented, and it has no relation to any real library, shop or app.
+
 - **Live demo:** https://demo.app.aldeiadoslivros.propertylab.cc. Sign in as reader `ana@teste.aldeia.dev`, password `Test@123`.
 - **Frontend:** [aldeia-dos-livros-frontend](https://github.com/mateuswgoettems/aldeia-dos-livros-frontend) (Next.js)
 
